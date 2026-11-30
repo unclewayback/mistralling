@@ -1,0 +1,8 @@
+#N canvas 10 40 400 200 10;
+#N canvas 20 20 420 300 META 0;
+#X text 10 20 NAME mts_esp;
+#X text 10 40 VERSION 0.1;
+#X text 10 60 AUTHOR Pure Data port of the ODDSound MTS-ESP Max Package;
+#X text 10 80 DESCRIPTION MTS-ESP microtuning client objects (mts-mtof mts-mtof~ mts-ftom);
+#X text 10 100 LICENSE ISC;
+#X restore 10 10 pd META;

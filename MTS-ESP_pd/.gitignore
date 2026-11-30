@@ -1,0 +1,5 @@
+*.o
+*.pd_linux
+*.pd_darwin
+*.dll
+tests/stub_test
