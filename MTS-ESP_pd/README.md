@@ -14,8 +14,10 @@ objects fall back to 12-TET tuning.
     re-output.
   - Right inlet: MIDI channel 1-16 (0 = unknown), as a float or list. A
     channel list pairs element-wise with a note list.
-  - Outlets (left to right): play/ignore flag (1/0), semitone detune, ratio
-    detune, frequency. Note lists produce lists at every outlet.
+  - Outlets (left to right): frequency, ratio detune, semitone detune,
+    play/ignore flag (1/0). Note lists produce lists at every outlet. Outlets
+    fire right to left (Pd convention), so the play/ignore flag arrives
+    first, e.g. to control a `[spigot]` before the frequency lands.
 - `[mts-mtof~]` - signal-rate version. Left inlet: pitch as signal or float
   (floats truncated). Right inlet: MIDI channel as signal or float. Outlets:
   frequency, ratio detune, semitone detune (signals). Use `[mts-mtof]` at
@@ -23,8 +25,9 @@ objects fall back to 12-TET tuning.
   retuning.
 - `[mts-ftom]` - frequency to MIDI note. The note returned is guaranteed to be
   mapped in the master. Left inlet: frequency (float or list); right inlet:
-  destination MIDI channel 1-16 (0 = unknown). Outlets: MIDI channel (0 if
-  unknown, else 1-16), MIDI note number.
+  destination MIDI channel 1-16 (0 = unknown). Outlets: MIDI note number
+  (left), MIDI channel (right; 0 if unknown, else 1-16), firing right to
+  left so the channel arrives first.
 
 MIDI channel semantics match the Max package: channels 1-16 are converted to
 the 0-15 range expected by the MTS-ESP client API; anything else means
