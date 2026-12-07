@@ -40,7 +40,7 @@ Do **not** try to implement cross-platform support, X11 GUIs, or subprocess sand
 - `vst/Interface.h`: Core interfaces (`IPlugin`, `IFactory`, `IWindow`). Add new virtual polyphonic modulation hooks here with safe default no-ops.
 - `vst/Plugin.h` & `vst/Plugin.cpp`: Shared `PluginBase` logic (parameter info caching, command queuing).
 - `vst/VST3Plugin.h` & `vst/VST3Plugin.cpp`: Reference implementation for event queues, buffer mapping, and parameter handling.
-- `vst/Host.cpp`: Factory registration and `.clap` file probing (`dlopen`).
+- `vst/host.cpp`: Factory registration and `.clap` file probing (`dlopen`).
 - `pd/src/vstplugin~.h` & `pd/src/vstplugin~.cpp`: Pure Data external glue (`vstplugin_setup`, message handlers, `vstplugin_perform`).
 - `CMakeLists.txt` & `vst/CMakeLists.txt`: Build configuration. Ensure Pure Data target (`PD=ON`) builds cleanly without requiring SuperCollider (`SC=OFF`).
 
