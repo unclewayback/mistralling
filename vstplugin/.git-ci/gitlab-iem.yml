@@ -1,0 +1,302 @@
+---
+#######################################################################
+### based on .git-ci/gitlab-iem.yml for Pd externals: v1.2
+#######################################################################
+
+variables:
+  PROJECT: vstplugin
+  JOBS:
+    value: "all"
+    description: "Specify jobs (all, windows, macos, linux, wine)"
+  CMAKE_BUILD_TYPE:
+    value: "Release"
+    description: "Set CMake build type"
+  LOGLEVEL:
+    value: "INFO"
+    description: "Set log level"
+  PDVERSION: 0.54-1
+  VST2DIR: /tmp/vst2sdk
+  VST3DIR: /tmp/vst3sdk
+  PD_PATH: /tmp/pd
+  PD_URL: http://msp.ucsd.edu/Software/pd-${PDVERSION}.src.tar.gz
+  SC_PATH: /tmp/supercollider
+  PDLIBNAME: vstplugin~
+  SCLIBNAME: VSTPlugin
+
+### script snippets
+
+# download VST SDK files
+.script:vst: &script_vst
+  - .git-ci/get_vst2.sh "${VST2DIR}"
+  - .git-ci/get_vst3.sh "${VST3DIR}"
+
+# clone SC repository
+.script:sc: &script_sc
+  # NB: we only need the nova-tt submodule!
+  - git clone --depth 1 --recurse-submodules=external_libraries/nova-tt
+    --shallow-submodules https://github.com/supercollider/supercollider.git "${SC_PATH}"
+
+# download Pd sources
+.script:pd: &script_pd
+  - wget -q -O Pd.tgz ${PD_URL}
+  - rm -rf ${PD_PATH}; mkdir -p ${PD_PATH}
+  - tar -xf Pd.tgz -C ${PD_PATH}
+  - rm -f Pd.tgz
+  - mv "${PD_PATH}"/*/* "${PD_PATH}"
+
+# download Pd application (with sources)
+.script:pd_app: &script_pd_app
+  - wget -q -O Pd.zip ${PD_URL}
+  - rm -rf "${PD_PATH}"; mkdir -p "${PD_PATH}"
+  - unzip -q Pd.zip -d "${PD_PATH}"
+  - rm -f Pd.zip
+  - mv "${PD_PATH}"/*/* "${PD_PATH}"
+
+# NOTE: we have to use absolute paths for PD_INSTALLDIR and SC_INSTALLDIR.
+# For some reason, relative paths (including '.') are not appended to CMAKE_INSTALL_PREFIX
+# as they should be, instead they are resolved to the source directory *before* getting passed to CMake.
+.script:cmake: &script_cmake
+  - cmake --version
+  - prefix="$(pwd)/${CI_JOB_NAME}"
+  - cmake -H. -Bbuild -G "Unix Makefiles" -DCMAKE_INSTALL_PREFIX="${prefix}"
+   -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} -DCMAKE_OSX_ARCHITECTURES="${OSX_ARCHITECTURES}"
+   -DLOG_LEVEL=${LOGLEVEL} -DSTATIC_LIBS=${STATIC_LIBS}
+   -DVST2DIR="${VST2DIR}" -DVST3DIR="${VST3DIR}" -DWINE=${WINE} -DBUILD_WINE=${BUILD_WINE}
+   -DBUILD_HOST32=${BUILD_HOST32} -DBUILD_HOST_AMD64=${BUILD_HOST_AMD64}
+   -DPD_INCLUDEDIR="${PD_PATH}/src" -DPD_BINDIR="${PD_PATH}/bin" -DPD_INSTALLDIR="${prefix}/pd" -DPD_EXTENSION=${PD_EXTENSION}
+   -DSC_INCLUDEDIR="${SC_PATH}" -DSC_INSTALLDIR="${prefix}/sc" -DSUPERNOVA=${SUPERNOVA}
+
+### build snippets
+.script:make: &script_make
+  - cmake --build ./build --config Release -j -v
+.script:make_install: &script_make_install
+  - cmake --install ./build --config Release -v --strip
+
+#######################################################################
+### configuration templates (to be used for snapshot and release builds)
+.build:script:
+  stage: build
+  script:
+    - *script_make
+    - *script_make_install
+  artifacts:
+    name: ${CI_PROJECT_NAME}_${CI_COMMIT_REF_NAME}_${CI_JOB_NAME}
+    paths:
+      - "${CI_JOB_NAME}/pd/${PDLIBNAME}"
+      - "${CI_JOB_NAME}/sc/${SCLIBNAME}"
+    # we only need the job artifacts to create the packages
+    expire_in: 1h
+
+
+.build:linux: &build_linux
+  extends: .build:script
+  image: registry.git.iem.at/devtools/docker/debiancross:amd64
+  variables:
+    STATIC_LIBS: 0
+    SUPERNOVA: 1
+    WINE: 1
+  only:
+    variables:
+      - $JOBS == "all" || $JOBS == "linux"
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends
+      make cmake wget git libx11-dev${TARGETDEBARCH:+:}${TARGETDEBARCH}
+    - test "x${TARGETDEBARCH}" != "x" && { export CXX=${TARGETARCH}-g++; }
+    - *script_vst
+    - *script_pd
+    - *script_sc
+    - *script_cmake
+
+.build:linux_i386: &build_linux_i386
+  extends: .build:linux
+  image: registry.git.iem.at/devtools/docker/debiancross:i386
+  variables:
+    PD_EXTENSION: l_i386
+
+.build:linux_armhf: &build_linux_armhf
+  extends: .build:linux
+  image: registry.git.iem.at/devtools/docker/debiancross:armhf
+  variables:
+    PD_EXTENSION: l_arm
+
+.build:linux_arm64: &build_linux_arm64
+  extends: .build:linux
+  image: registry.git.iem.at/devtools/docker/debiancross:arm64
+  variables:
+    PD_EXTENSION: l_arm64
+
+.build:linux_wine: &build_linux_wine
+  extends: .build:script
+  image: registry.git.iem.at/devtools/docker/debiancross:amd64
+  variables:
+    STATIC_LIBS: 0
+    BUILD_WINE: 1
+  only:
+    variables:
+      - $JOBS == "all" || $JOBS == "wine"
+  before_script:
+    - DEB_TARGET_ARCH_BITS=$(dpkg-architecture ${TARGETDEBARCH:+-A} ${TARGETDEBARCH} -q DEB_TARGET_ARCH_BITS)
+    - apt-get update
+    - test "x${DEB_TARGET_ARCH_BITS}" = "x32" &&
+      { export CXXFLAGS="-m32"; apt-get install gcc-multilib g++-multilib; }
+    - apt-get install make cmake wget git libx11-dev wine${DEB_TARGET_ARCH_BITS}-tools wine
+    - *script_vst
+    - *script_cmake
+
+.build:linux_wine32: &build_linux_wine32
+  extends: .build:linux_wine
+  image: registry.git.iem.at/devtools/docker/debiancross:i386
+
+.build:macos: &build_macos
+  extends: .build:script
+  image: registry.git.iem.at/devtools/docker/tart/macos-monterey-xcode:latest
+  tags:
+    - tart
+  variables:
+    OSX_ARCHITECTURES: "arm64;x86_64"
+    SUPERNOVA: 1
+    BUILD_HOST_AMD64: 0
+    PD_EXTENSION: d_fat
+  only:
+    variables:
+      - $JOBS == "all" || $JOBS == "macos"
+  before_script:
+    - *script_vst
+    - *script_pd
+    - *script_sc
+    - *script_cmake
+  after_script:
+    - IEM_SIGN_SRCDIR="$(pwd)/${CI_JOB_NAME}"
+    - CODESIGNFLAGS="--strict --force --verbose --timestamp"
+    - !reference [.script:codesign:macos]
+
+.build:win32: &build_win32
+  extends: .build:script
+  tags:
+    - sardinecake
+  image: registry.git.iem.at/devtools/sardinecake/windows:mingw32
+  variables:
+    CMAKE: mingw-w64-i686-cmake
+    PD_URL: http://msp.ucsd.edu/Software/pd-${PDVERSION}-i386.msw.zip
+    STATIC_LIBS: 1
+    SUPERNOVA: 1
+  only:
+    variables:
+      - $JOBS == "all" || $JOBS == "windows"
+  before_script:
+    - pacman --noconfirm -S ${CMAKE}
+    - *script_vst
+    - *script_pd_app
+    - *script_sc
+    - *script_cmake
+
+.build:win64: &build_win64
+  extends: .build:win32
+  image: registry.git.iem.at/devtools/sardinecake/windows:mingw64
+  variables:
+    PD_EXTENSION: m_amd64
+    PD_URL: http://msp.ucsd.edu/Software/pd-${PDVERSION}.msw.zip
+    CMAKE: mingw-w64-x86_64-cmake
+
+#######################################################################
+### create deken packages and (optionally) upload them;
+### if you want to automatically upload a package, you need to
+### set DEKEN_USERNAME/DEKEN_PASSWORD in the CI-project settings.
+### (https://git.iem.at/help/ci/variables/README#variables)
+.package:
+  stage: deploy
+  image: registry.git.iem.at/pd/deken:latest
+  artifacts:
+    name: ${CI_PROJECT_NAME}_${CI_COMMIT_REF_NAME}
+    paths:
+      - ./*.zip
+      - ./deken
+    expire_in: 1d
+  before_script:
+    - apt-get update && apt-get --no-install-recommends -y install zip git
+  script:
+    # create zip files for platform (e.g. vstplugin_v0.6.0_win64.zip)
+    # with the following structure:
+    # - pd/vstplugin~
+    # - sc/VSTPlugin
+    # also create deken packages
+
+    # wine hosts on linux
+    - test ! -d Linux_wine || for x in pd/${PDLIBNAME} sc/${SCLIBNAME}/plugins; do
+        for p in Linux; do
+          test ! -d ${p} || cp -r Linux_wine/${x}/* ${p}/${x}/;
+        done;
+      done
+    - test ! -d Linux_wine32 || for x in pd/${PDLIBNAME} sc/${SCLIBNAME}/plugins; do
+        for p in Linux Linux_i386; do
+          test ! -d ${p} || cp -r Linux_wine32/${x}/* ${p}/${x}/;
+        done;
+      done
+    - rm -rf Linux_wine Linux_wine32
+
+    # other-arch hosts on Windows
+    - test ! -d win64 || test ! -d win32 ||
+      for x in pd/${PDLIBNAME} sc/${SCLIBNAME}/plugins; do
+        cp -r win64/${x}/host.exe win32/${x}/host_amd64.exe;
+        cp -r win32/${x}/host.exe win64/${x}/host_i386.exe;
+      done
+
+    # create zip-files
+    - rm -f ./*.zip
+    - for d in */pd; do
+        d=${d%/pd};
+        echo "zipping ${d}";
+        (cd ${d}; zip -qr ../${CI_PROJECT_NAME}_${CI_COMMIT_REF_NAME}_${d}.zip pd sc);
+      done
+
+    # create source package
+    - git archive --format=tar --prefix=Sources/pd/${PDLIBNAME}/ HEAD | tar xf -
+
+    # create deken-packages
+    - rm -rf ./deken; mkdir -p ./deken
+    - deken --verbose package --output-dir ./deken --version="${CI_COMMIT_TAG#v}" */pd/*
+
+    # upload deken package (optional)
+    - test -z "${CI_COMMIT_TAG}" || test -z "${DEKEN_USERNAME}" || test -z "${DEKEN_PASSWORD}"
+      || deken upload ./deken/*.dek
+
+  after_script:
+    - find * -type f -ls
+
+
+#######################################################################
+
+### the actual jobs:
+Linux:
+  <<: *build_linux
+Linux_i386:
+  allow_failure: true
+  <<: *build_linux_i386
+Linux_ARMhf:
+  allow_failure: true
+  <<: *build_linux_armhf
+Linux_ARM64:
+  allow_failure: true
+  <<: *build_linux_arm64
+Linux_wine:
+  allow_failure: true
+  <<: *build_linux_wine
+Linux_wine32:
+  allow_failure: true
+  <<: *build_linux_wine32
+macOS:
+  <<: *build_macos
+win32:
+  <<: *build_win32
+win64:
+  <<: *build_win64
+
+## release packages
+package:
+  extends:
+    - .package
+
+
+include:
+  # for the codesign templates
+  - https://git.iem.at/pd/iem-ci/-/raw/main/pd-lib-builder/codesign.yml
