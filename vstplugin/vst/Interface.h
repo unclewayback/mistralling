@@ -428,6 +428,10 @@ class IWindow {
     // plugin methods
     virtual void update() {}
     virtual void resize(int w, int h) = 0;
+
+    // host timer support (CLAP); cb is called with obj on the UI thread
+    virtual void registerTimer(int ms, void (*cb)(void *), void *obj) {}
+    virtual void unregisterTimer(void *obj) {}
 };
 
 namespace UIThread {

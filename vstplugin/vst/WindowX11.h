@@ -127,6 +127,9 @@ class Window : public IWindow {
 
     void resize(int w, int h) override;
 
+    void registerTimer(int ms, void (*cb)(void *), void *obj) override;
+    void unregisterTimer(void *obj) override;
+
     void onClose();
     void onConfigure(int x, int y, int width, int height);
     void onUpdate();

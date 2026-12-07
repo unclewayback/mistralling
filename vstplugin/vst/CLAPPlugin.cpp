@@ -87,6 +87,18 @@ void CLAP_ABI hostClosed(const struct clap_host *host, bool wasDestroyed){
     plugin->onGuiClosed(wasDestroyed);
 }
 
+bool CLAP_ABI hostRegisterTimer(const struct clap_host *host, uint32_t periodMs,
+                                clap_id *timerId){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    return plugin->registerTimer(*timerId, periodMs);
+}
+
+bool CLAP_ABI hostUnregisterTimer(const struct clap_host *host, clap_id timerId){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    plugin->unregisterTimer(timerId);
+    return true;
+}
+
 const void *CLAP_ABI hostGetExtension(const struct clap_host *host, const char *id){
     if (!strcmp(id, CLAP_EXT_LOG)){
         static const clap_host_log_t log = { hostLog };
@@ -101,6 +113,13 @@ const void *CLAP_ABI hostGetExtension(const struct clap_host *host, const char *
             &hostClosed
         };
         return &gui;
+    }
+    if (!strcmp(id, CLAP_EXT_TIMER_SUPPORT)){
+        static const clap_host_timer_support_t timer = {
+            &hostRegisterTimer,
+            &hostUnregisterTimer
+        };
+        return &timer;
     }
     return nullptr;
 }
@@ -358,6 +377,13 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
         throw Error(Error::PluginError, "Couldn't get plugin descriptor!");
     }
 
+    // NB: the host window must exist before init() so the plugin can
+    // register timers (e.g. for the GUI event loop)! Don't call checkEditor()
+    // because it would create the GUI.
+    if (editor && info_ && info_->editor()){
+        window_ = IWindow::create(*this);
+    }
+
     // create plugin
     LOG_DEBUG("CLAPPlugin: create plugin");
     plugin_ = clapFactory_.createPlugin(&host_, descriptor->id);
@@ -509,15 +535,18 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
     transportEvent_.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
     transportEvent_.header.type = CLAP_EVENT_TRANSPORT;
 
-    // NB: don't call checkEditor() because it would create the GUI!
-    if (editor && info_->editor()) {
-        window_ = IWindow::create(*this);
-    }
-
     LOG_DEBUG("CLAPPlugin: initialized");
 }
 
 CLAPPlugin::~CLAPPlugin(){
+    // unregister plugin timers first, while the window is still alive!
+    for (auto& it : timerTokens_){
+        if (window_){
+            window_->unregisterTimer(it.second);
+        }
+        delete it.second;
+    }
+    timerTokens_.clear();
     // close the editor first, while the plugin is still alive!
     window_ = nullptr;
     closeEditor();
@@ -1126,6 +1155,39 @@ void CLAPPlugin::onGuiClosed(bool wasDestroyed){
         guiCreated_ = false;
     }
     editorOpen_ = false;
+}
+
+bool CLAPPlugin::registerTimer(clap_id timerId, uint32_t periodMs){
+    if (!window_){
+        return false;
+    }
+    if (!timerSupport_){
+        timerSupport_ = (const clap_plugin_timer_support_t *)getExt(CLAP_EXT_TIMER_SUPPORT);
+        if (!timerSupport_){
+            return false;
+        }
+    }
+    auto token = new TimerToken { this, timerId };
+    timerTokens_[timerId] = token;
+    window_->registerTimer(periodMs, &TimerToken::fire, token);
+    return true;
+}
+
+void CLAPPlugin::unregisterTimer(clap_id timerId){
+    auto it = timerTokens_.find(timerId);
+    if (it != timerTokens_.end()){
+        if (window_){
+            window_->unregisterTimer(it->second);
+        }
+        delete it->second;
+        timerTokens_.erase(it);
+    }
+}
+
+void CLAPPlugin::fireTimer(clap_id timerId){
+    if (timerSupport_){
+        timerSupport_->on_timer(plugin_, timerId);
+    }
 }
 
 } // vst

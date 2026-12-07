@@ -69,6 +69,12 @@ namespace X11 {
 namespace  {
 Atom wmProtocols;
 Atom wmDelete;
+
+struct WindowTimer {
+    int ms;
+    void (*cb)(void *);
+    void *obj;
+};
 }
 
 /*//////////////// EventLoop ////////////////*/
@@ -725,6 +731,20 @@ void Window::resize(int w, int h){
         rect_.w = w;
         rect_.h = h;
     }
+}
+
+void Window::registerTimer(int ms, void (*cb)(void *), void *obj){
+    EventLoop::instance().callSync([](void *user){
+        auto reg = static_cast<WindowTimer *>(user);
+        EventLoop::instance().registerTimer(reg->ms, reg->cb, reg->obj);
+        delete reg;
+    }, new WindowTimer { ms, cb, obj });
+}
+
+void Window::unregisterTimer(void *obj){
+    EventLoop::instance().callSync([](void *user){
+        EventLoop::instance().unregisterTimer(user);
+    }, obj);
 }
 
 void Window::onClose(){

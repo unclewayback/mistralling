@@ -116,6 +116,11 @@ class CLAPPlugin final : public IPlugin {
 
     // called by the host GUI callbacks (clap_host_gui_t)
     void onGuiClosed(bool wasDestroyed);
+
+    // called by the host timer callbacks (clap_host_timer_support_t)
+    bool registerTimer(clap_id timerId, uint32_t periodMs);
+    void unregisterTimer(clap_id timerId);
+    void fireTimer(clap_id timerId);
  private:
     // union of all CLAP core events we send to the plugin
     union ClapEventData {
@@ -196,6 +201,7 @@ class CLAPPlugin final : public IPlugin {
     const clap_plugin_params_t *params_ = nullptr;
     const clap_plugin_latency_t *latency_ = nullptr;
     const clap_plugin_gui_t *gui_ = nullptr;
+    const clap_plugin_timer_support_t *timerSupport_ = nullptr;
 
     // state
     bool active_ = false;
@@ -256,6 +262,18 @@ class CLAPPlugin final : public IPlugin {
     bool editorOpen_ = false;
     bool guiCreated_ = false;
     IWindow::ptr window_;
+
+    // active plugin timers: timer id -> token
+    struct TimerToken {
+        CLAPPlugin *plugin;
+        clap_id timerId;
+
+        static void fire(void *user){
+            auto token = static_cast<TimerToken *>(user);
+            token->plugin->fireTimer(token->timerId);
+        }
+    };
+    std::unordered_map<clap_id, TimerToken *> timerTokens_;
 };
 
 } // vst
