@@ -48,6 +48,21 @@ target_sources(vst_common INTERFACE
     "Search.cpp" "Sync.cpp" "Sync.h"
     "ThreadedPlugin.cpp" "ThreadedPlugin.h")
 
+# CLAP backend (vendored headers only)
+option(CLAP "Enable CLAP plug-ins" ON)
+target_compile_definitions(vst_public INTERFACE USE_CLAP=$<BOOL:${CLAP}>)
+if (CLAP)
+    set(CLAPDIR "${CMAKE_CURRENT_SOURCE_DIR}/extern/clap-headers" CACHE PATH "path to the CLAP SDK headers")
+    if (NOT EXISTS "${CLAPDIR}/clap/clap.h")
+        message(FATAL_ERROR "CLAP headers not found in ${CLAPDIR} (expected clap/clap.h). "
+                "Please vendor the free-audio/clap headers (or set CLAPDIR).")
+    endif()
+    message(STATUS "Build with CLAP support")
+    message(STATUS "CLAPDIR: ${CLAPDIR}")
+    target_include_directories(vst_common INTERFACE "${CLAPDIR}")
+    target_sources(vst_common INTERFACE "CLAPPlugin.h" "CLAPPlugin.cpp")
+endif()
+
 # platform specific VST sources and defines
 if (WIN32 OR BUILD_WINE)
     target_sources(vst_common INTERFACE "WindowWin32.h" "WindowWin32.cpp")

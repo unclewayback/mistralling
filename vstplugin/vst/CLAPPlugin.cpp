@@ -1,0 +1,954 @@
+#include "CLAPPlugin.h"
+
+#include "Log.h"
+#include "MiscUtils.h"
+#include "Sync.h"
+
+#if USE_CLAP
+
+#include <algorithm>
+#include <cstring>
+#include <memory>
+
+namespace vst {
+
+namespace {
+
+// host callbacks
+
+void CLAP_ABI hostLog(const struct clap_host *host, clap_log_severity severity,
+                      const char *msg){
+    int level = LOG_LEVEL_ERROR;
+    switch (severity){
+    case CLAP_LOG_DEBUG:
+        level = LOG_LEVEL_DEBUG;
+        break;
+    case CLAP_LOG_INFO:
+        level = LOG_LEVEL_INFO;
+        break;
+    case CLAP_LOG_WARNING:
+    case CLAP_LOG_HOST_MISBEHAVING:
+        level = LOG_LEVEL_WARNING;
+        break;
+    default:
+        level = LOG_LEVEL_ERROR;
+        break;
+    }
+    vst::logMessage(level, msg);
+}
+
+const void *CLAP_ABI hostGetExtension(const struct clap_host *host, const char *id){
+    if (!strcmp(id, CLAP_EXT_LOG)){
+        static const clap_host_log_t log = { hostLog };
+        return &log;
+    }
+    return nullptr;
+}
+
+void CLAP_ABI hostRequestRestart(const struct clap_host *host){
+    LOG_DEBUG("CLAPPlugin: plugin requested restart");
+}
+
+void CLAP_ABI hostRequestProcess(const struct clap_host *host){
+    LOG_DEBUG("CLAPPlugin: plugin requested process");
+}
+
+void CLAP_ABI hostRequestCallback(const struct clap_host *host){
+    LOG_DEBUG("CLAPPlugin: plugin requested main thread callback");
+}
+
+} // anonymous namespace
+
+/*///////////////////// CLAPFactory /////////////////////*/
+
+CLAPFactory::CLAPFactory(const std::string& path, bool probe)
+    : PluginFactory(path)
+{
+    if (probe){
+        doLoad();
+    }
+}
+
+CLAPFactory::~CLAPFactory(){
+    if (entry_ && initialized_){
+        entry_->deinit();
+    }
+}
+
+void CLAPFactory::doLoad(){
+    // TODO: optimize with double checked locking?
+    static Mutex gLoaderLock;
+    std::lock_guard lock(gLoaderLock);
+
+    if (!entry_){
+        auto module = IModule::load(path_); // throws on failure
+
+        entry_ = module->getFnPtr<const clap_plugin_entry_t *>("clap_entry");
+        if (!entry_){
+            throw Error(Error::ModuleError, "Couldn't find entry point (not a CLAP plugin?)");
+        }
+        if (!clap_version_is_compatible(entry_->clap_version)){
+            throw Error(Error::ModuleError, "Incompatible CLAP version");
+        }
+        if (!entry_->init(path_.c_str())){
+            throw Error(Error::ModuleError, "Couldn't initialize CLAP module");
+        }
+        initialized_ = true;
+
+        clapFactory_ = (const clap_plugin_factory_t *)entry_->get_factory(CLAP_PLUGIN_FACTORY_ID);
+        if (!clapFactory_){
+            throw Error(Error::ModuleError, "Couldn't get CLAP plugin factory");
+        }
+        // map plugin names to indices
+        auto numPlugins = clapFactory_->get_plugin_count(clapFactory_);
+        subPlugins_.clear();
+        subPluginMap_.clear();
+        for (uint32_t i = 0; i < numPlugins; ++i){
+            auto desc = clapFactory_->get_plugin_descriptor(clapFactory_, i);
+            if (desc && desc->name){
+                subPlugins_.push_back(PluginDesc::SubPlugin { desc->name, (int)i });
+                subPluginMap_[desc->name] = i;
+            }
+        }
+        // done
+        module_ = std::move(module);
+    }
+}
+
+const clap_plugin_descriptor_t *CLAPFactory::getDescriptor(uint32_t index) const {
+    return clapFactory_->get_plugin_descriptor(clapFactory_, index);
+}
+
+const clap_plugin_t *CLAPFactory::createPlugin(const clap_host_t *host,
+                                               const char *pluginId) const {
+    return clapFactory_->create_plugin(clapFactory_, host, pluginId);
+}
+
+std::unique_ptr<IPlugin> CLAPFactory::create(const std::string& name, bool editor) const {
+    const_cast<CLAPFactory *>(this)->doLoad(); // lazy loading
+
+    if (plugins_.empty()){
+        throw Error(Error::ModuleError, "Factory doesn't have any plugin(s)");
+    }
+    // find plugin index
+    auto it = subPluginMap_.find(name);
+    if (it == subPluginMap_.end()){
+        throw Error(Error::ModuleError, "Can't find (sub)plugin '" + name + "'");
+    }
+    auto index = it->second;
+
+    return std::make_unique<CLAPPlugin>(*const_cast<CLAPFactory *>(this), index,
+                                        shared_from_this(), nullptr);
+}
+
+PluginDesc::const_ptr CLAPFactory::probePlugin(int id) const {
+    const_cast<CLAPFactory *>(this)->doLoad(); // lazy loading
+
+    if (subPlugins_.empty()){
+        throw Error(Error::ModuleError, "Factory doesn't have any plugin(s)");
+    }
+
+    // if the module contains a single plugin, we don't have to enumerate subplugins!
+    if (id < 0){
+        if (subPlugins_.size() > 1){
+            // only write list of subplugins
+            auto desc = std::make_shared<PluginDesc>(nullptr);
+            desc->subPlugins = subPlugins_;
+            return desc;
+        } else {
+            id = subPlugins_[0].id; // grab the first (and only) plugin
+        }
+    }
+
+    // create (sub)plugin
+    auto plugin = std::make_unique<CLAPPlugin>(*const_cast<CLAPFactory *>(this), id,
+                                               shared_from_this(), nullptr);
+    return plugin->getInfo();
+}
+
+/*///////////////////// CLAPPlugin /////////////////////*/
+
+struct CLAPPlugin::InputEvents {
+    CLAPPlugin& plugin;
+    clap_input_events_t list;
+
+    explicit InputEvents(CLAPPlugin& p)
+        : plugin(p)
+    {
+        list.ctx = this;
+        list.size = &size;
+        list.get = &get;
+    }
+
+    static uint32_t CLAP_ABI size(const clap_input_events *l){
+        auto self = (InputEvents *)l->ctx;
+        return (uint32_t)self->plugin.numInputEvents_;
+    }
+
+    static const clap_event_header_t *CLAP_ABI get(const clap_input_events *l,
+                                                   uint32_t index){
+        auto self = (InputEvents *)l->ctx;
+        if (index < (uint32_t)self->plugin.numInputEvents_){
+            return &self->plugin.inputEvents_[index].header;
+        }
+        return nullptr;
+    }
+};
+
+struct CLAPPlugin::OutputEvents {
+    CLAPPlugin& plugin;
+    clap_output_events_t list;
+
+    explicit OutputEvents(CLAPPlugin& p)
+        : plugin(p)
+    {
+        list.ctx = this;
+        list.try_push = &tryPush;
+    }
+
+    static bool CLAP_ABI tryPush(const clap_output_events *l,
+                                 const clap_event_header_t *event);
+
+    bool tryPushEvent(const clap_event_header_t *event);
+};
+
+bool CLAPPlugin::OutputEvents::tryPush(const clap_output_events *list,
+                                       const clap_event_header_t *event){
+    auto self = (OutputEvents *)list->ctx;
+    return self->tryPushEvent(event);
+}
+
+bool CLAPPlugin::OutputEvents::tryPushEvent(const clap_event_header_t *event){
+    if (plugin.numOutputEvents_ >= kMaxOutputEvents){
+        return false; // drop (out of capacity)
+    }
+    OutputEvent out;
+    switch (event->type){
+    case CLAP_EVENT_MIDI:
+    {
+        auto midi = (const clap_event_midi_t *)event;
+        out.type = OutputEvent::Midi;
+        out.midi = MidiEvent(midi->data[0], midi->data[1], midi->data[2],
+                             midi->header.time);
+        break;
+    }
+    case CLAP_EVENT_MIDI_SYSEX:
+    {
+        auto sysex = (const clap_event_midi_sysex_t *)event;
+        if (plugin.outSysexBufferSize_ + sysex->size > plugin.outSysexBuffer_.size()){
+            return false; // drop (out of capacity)
+        }
+        memcpy(plugin.outSysexBuffer_.data() + plugin.outSysexBufferSize_,
+               sysex->buffer, sysex->size);
+        out.type = OutputEvent::Sysex;
+        out.sysexData = plugin.outSysexBuffer_.data() + plugin.outSysexBufferSize_;
+        out.sysexSize = sysex->size;
+        plugin.outSysexBufferSize_ += sysex->size;
+        break;
+    }
+    case CLAP_EVENT_PARAM_VALUE:
+    {
+        auto param = (const clap_event_param_value_t *)event;
+        out.type = OutputEvent::ParamValue;
+        out.paramId = param->param_id;
+        out.value = param->value;
+        break;
+    }
+    case CLAP_EVENT_NOTE_END:
+        // Phase 2: forward to the info outlet
+        return true;
+    default:
+        LOG_DEBUG("CLAPPlugin: ignoring output event type " << event->type);
+        return true;
+    }
+    plugin.outputEvents_[plugin.numOutputEvents_++] = out;
+    return true;
+}
+
+/*///////////////////// CLAPPlugin /////////////////////*/
+
+CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
+                       IFactory::const_ptr f, PluginDesc::const_ptr desc)
+    : info_(std::move(desc)), factory_(std::move(f)), clapFactory_(factory)
+{
+    // setup host
+    host_.clap_version = CLAP_VERSION_INIT;
+    host_.host_data = this;
+    host_.name = "vstplugin~";
+    host_.vendor = "IEM";
+    host_.url = "https://iem.at";
+    host_.version = getVersionString();
+    host_.get_extension = &hostGetExtension;
+    host_.request_restart = &hostRequestRestart;
+    host_.request_process = &hostRequestProcess;
+    host_.request_callback = &hostRequestCallback;
+
+    // are we probing?
+    auto newInfo = !info_ ? std::make_shared<PluginDesc>(factory_) : nullptr;
+
+    auto descriptor = clapFactory_.getDescriptor(index);
+    if (!descriptor){
+        throw Error(Error::PluginError, "Couldn't get plugin descriptor!");
+    }
+
+    // create plugin
+    LOG_DEBUG("CLAPPlugin: create plugin");
+    plugin_ = clapFactory_.createPlugin(&host_, descriptor->id);
+    if (!plugin_){
+        throw Error(Error::PluginError, "Couldn't create CLAP plugin");
+    }
+    if (!plugin_->init(plugin_)){
+        plugin_->destroy(plugin_);
+        plugin_ = nullptr;
+        throw Error(Error::PluginError, "Couldn't initialize CLAP plugin");
+    }
+
+    // query extensions
+    audioPorts_ = (const clap_plugin_audio_ports_t *)getExt(CLAP_EXT_AUDIO_PORTS);
+    notePorts_ = (const clap_plugin_note_ports_t *)getExt(CLAP_EXT_NOTE_PORTS);
+    params_ = (const clap_plugin_params_t *)getExt(CLAP_EXT_PARAMS);
+    latency_ = (const clap_plugin_latency_t *)getExt(CLAP_EXT_LATENCY);
+
+    // fill info
+    if (newInfo){
+        newInfo->setCLAPID(descriptor->id);
+        newInfo->name = descriptor->name ? descriptor->name : "unnamed";
+        newInfo->vendor = descriptor->vendor ? descriptor->vendor : "";
+        newInfo->version = descriptor->version ? descriptor->version : "";
+        newInfo->sdkVersion = "CLAP";
+        // category: join the feature list
+        if (descriptor->features){
+            bool first = true;
+            for (auto feature = descriptor->features; *feature; ++feature){
+                if (!first){
+                    newInfo->category += " ";
+                }
+                newInfo->category += *feature;
+                first = false;
+            }
+        }
+
+        // audio busses
+        auto collectBusses = [&](bool isInput) {
+            std::vector<PluginDesc::Bus> result;
+            if (audioPorts_){
+                auto count = audioPorts_->count(plugin_, isInput);
+                for (uint32_t i = 0; i < count; ++i){
+                    clap_audio_port_info_t portInfo;
+                    if (audioPorts_->get(plugin_, i, isInput, &portInfo)){
+                        PluginDesc::Bus bus;
+                        bus.numChannels = portInfo.channel_count;
+                        bus.label = portInfo.name;
+                        result.push_back(std::move(bus));
+                    }
+                }
+            }
+            return result;
+        };
+        newInfo->inputs = collectBusses(true);
+        newInfo->outputs = collectBusses(false);
+
+        // MIDI in/out
+        auto hasMidiDialect = [&](bool isInput) -> bool {
+            if (!notePorts_){
+                return false;
+            }
+            auto count = notePorts_->count(plugin_, isInput);
+            for (uint32_t i = 0; i < count; ++i){
+                clap_note_port_info_t portInfo;
+                if (notePorts_->get(plugin_, i, isInput, &portInfo)){
+                    if (portInfo.supported_dialects & CLAP_NOTE_DIALECT_MIDI){
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        bool midiInput = hasMidiDialect(true);
+        bool midiOutput = hasMidiDialect(false);
+
+        bool isSynth = newInfo->category.find("instrument") != std::string::npos;
+
+        uint32_t flags = 0;
+        // Phase 1: no editor support!
+        flags |= isSynth * PluginDesc::IsSynth;
+        flags |= PluginDesc::SinglePrecision; // Phase 1: single precision only
+        flags |= midiInput * PluginDesc::MidiInput;
+        flags |= midiOutput * PluginDesc::MidiOutput;
+        newInfo->flags = flags;
+
+        // parameters
+        if (params_){
+            auto numParameters = params_->count(plugin_);
+            for (uint32_t i = 0; i < numParameters; ++i){
+                clap_param_info_t paramInfo;
+                if (params_->get_info(plugin_, i, &paramInfo)){
+                    if (paramInfo.flags & CLAP_PARAM_IS_HIDDEN){
+                        continue;
+                    }
+                    PluginDesc::Param param;
+                    param.name = paramInfo.name;
+                    param.label = paramInfo.module; // LATER: combine module + name
+                    param.id = paramInfo.id;
+                    param.automatable = !(paramInfo.flags & CLAP_PARAM_IS_READONLY);
+                    newInfo->addParameter(std::move(param));
+                } else {
+                    LOG_ERROR("CLAPPlugin: couldn't get parameter info!");
+                }
+            }
+        }
+        info_ = newInfo;
+    }
+
+    // setup parameter cache
+    int numParams = info().numParameters();
+    if (numParams > 0){
+        paramCache_.reset(new std::atomic<float>[numParams]{}); // !
+        paramIds_.reserve(numParams);
+        for (int i = 0; i < numParams; ++i){
+            auto id = info().parameters[i].id;
+            paramIds_.push_back(id);
+            paramIndexMap_[id] = i;
+            double value = 0;
+            if (params_ && params_->get_value(plugin_, id, &value)){
+                paramCache_[i].store(value, std::memory_order_relaxed);
+            }
+        }
+    }
+
+    // preallocate event buffers
+    inputEvents_.resize(kMaxInputEvents);
+    outputEvents_.resize(kMaxOutputEvents);
+    sysexBuffer_.resize(4096);
+    outSysexBuffer_.resize(8192);
+    inputEventsList_ = new InputEvents(*this);
+    outputEventsList_ = new OutputEvents(*this);
+
+    // setup transport event
+    memset(&transportEvent_, 0, sizeof(transportEvent_));
+    transportEvent_.header.size = sizeof(clap_event_transport_t);
+    transportEvent_.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
+    transportEvent_.header.type = CLAP_EVENT_TRANSPORT;
+
+    LOG_DEBUG("CLAPPlugin: initialized");
+}
+
+CLAPPlugin::~CLAPPlugin(){
+    suspend();
+    doDeactivate();
+    if (plugin_){
+        LOG_DEBUG("CLAPPlugin: destroy plugin");
+        plugin_->destroy(plugin_);
+    }
+    delete inputEventsList_;
+    delete outputEventsList_;
+    LOG_DEBUG("CLAPPlugin: deinitialized");
+}
+
+const void *CLAPPlugin::getExt(const char *id) const {
+    return plugin_->get_extension(plugin_, id);
+}
+
+void CLAPPlugin::doActivate(){
+    if (!active_){
+        if (plugin_->activate(plugin_, sampleRate_, 1, maxBlockSize_)){
+            active_ = true;
+        } else {
+            LOG_ERROR("CLAPPlugin: couldn't activate plugin");
+        }
+    }
+}
+
+void CLAPPlugin::doDeactivate(){
+    if (active_){
+        plugin_->deactivate(plugin_);
+        active_ = false;
+    }
+}
+
+void CLAPPlugin::setupProcessing(double sampleRate, int maxBlockSize,
+                                 ProcessPrecision precision, ProcessMode mode){
+    LOG_DEBUG("CLAPPlugin: setupProcessing (sr: " << sampleRate
+              << ", blocksize: " << maxBlockSize << ")");
+    if (sampleRate <= 0){
+        LOG_ERROR("CLAPPlugin::setupProcessing: sample rate must be greater than 0!");
+        sampleRate = 44100;
+    }
+    if (maxBlockSize <= 0){
+        LOG_ERROR("CLAPPlugin::setupProcessing: block size must be greater than 0!");
+        maxBlockSize = 64;
+    }
+    sampleRate_ = sampleRate;
+    maxBlockSize_ = maxBlockSize;
+    mode_ = mode;
+    // (re)activate on the next resume()
+    suspend();
+    doDeactivate();
+}
+
+void CLAPPlugin::process(ProcessData& data){
+    if (bypass_ != Bypass::Off || !processing_){
+        // Phase 1: simple host-side bypass
+        bypass(data);
+        return;
+    }
+    // collect input events
+    collectInputEvents(data.numSamples);
+    // prepare audio buffers
+    for (int i = 0; i < data.numInputs; ++i){
+        auto& bus = audioInputs_[i];
+        bus.data32 = data.inputs[i].channelData32;
+        bus.data64 = nullptr;
+    }
+    for (int i = 0; i < data.numOutputs; ++i){
+        auto& bus = audioOutputs_[i];
+        bus.data32 = data.outputs[i].channelData32;
+        bus.data64 = nullptr;
+    }
+    // prepare transport
+    auto& t = transportEvent_;
+    t.header.time = 0;
+    t.flags = CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE
+            | CLAP_TRANSPORT_HAS_TIME_SIGNATURE;
+    if (transport_.playing){
+        t.flags |= CLAP_TRANSPORT_IS_PLAYING;
+    }
+    if (transport_.recording){
+        t.flags |= CLAP_TRANSPORT_IS_RECORDING;
+    }
+    if (transport_.cycleActive){
+        t.flags |= CLAP_TRANSPORT_IS_LOOP_ACTIVE;
+    }
+    t.song_pos_beats = transport_.position;
+    t.tempo = transport_.tempo;
+    t.tempo_inc = 0;
+    t.loop_start_beats = transport_.cycleStart;
+    t.loop_end_beats = transport_.cycleEnd;
+    t.bar_start = 0;
+    t.bar_number = 0;
+    t.tsig_num = transport_.timeSigNum;
+    t.tsig_denom = transport_.timeSigDenom;
+    // process
+    clap_process_t process;
+    process.steady_time = steadyTime_;
+    process.frames_count = data.numSamples;
+    process.transport = &transportEvent_;
+    process.audio_inputs = audioInputs_.data();
+    process.audio_inputs_count = audioInputs_.size();
+    process.audio_outputs = audioOutputs_.data();
+    process.audio_outputs_count = audioOutputs_.size();
+    process.in_events = &inputEventsList_->list;
+    process.out_events = &outputEventsList_->list;
+    auto status = plugin_->process(plugin_, &process);
+    if (status == CLAP_PROCESS_ERROR){
+        LOG_ERROR("CLAPPlugin: process() failed!");
+    }
+    steadyTime_ += data.numSamples;
+    // handle outgoing events
+    handleOutputEvents();
+    numInputEvents_ = 0;
+    sysexBufferSize_ = 0;
+}
+
+void CLAPPlugin::collectInputEvents(int numSamples){
+    numInputEvents_ = 0;
+    sysexBufferSize_ = 0;
+    InputEvent event;
+    int count = 0;
+    while (eventQueue_.pop(event)){
+        // update parameter cache
+        if (event.type == InputEvent::ParamValue){
+            auto it = paramIndexMap_.find(event.paramId);
+            if (it != paramIndexMap_.end()){
+                paramCache_[it->second].store(event.value, std::memory_order_relaxed);
+            }
+        }
+        if (count >= kMaxInputEvents){
+            // drop!
+            delete[] event.sysexData;
+            continue;
+        }
+        auto& e = inputEvents_[count];
+        memset(&e, 0, sizeof(e));
+        int32_t time = std::min<int32_t>(std::max<int32_t>(event.offset, 0),
+                                         numSamples - 1);
+        switch (event.type){
+        case InputEvent::Midi:
+            e.header.size = sizeof(clap_event_midi_t);
+            e.header.type = CLAP_EVENT_MIDI;
+            e.midi.port_index = 0;
+            e.midi.data[0] = event.midi.data[0];
+            e.midi.data[1] = event.midi.data[1];
+            e.midi.data[2] = event.midi.data[2];
+            break;
+        case InputEvent::Sysex:
+        {
+            if (sysexBufferSize_ + event.sysexSize > sysexBuffer_.size()){
+                delete[] event.sysexData;
+                continue; // drop (out of capacity)
+            }
+            memcpy(sysexBuffer_.data() + sysexBufferSize_,
+                   event.sysexData, event.sysexSize);
+            delete[] event.sysexData;
+            e.header.size = sizeof(clap_event_midi_sysex_t);
+            e.header.type = CLAP_EVENT_MIDI_SYSEX;
+            e.sysex.port_index = 0;
+            e.sysex.buffer = (const uint8_t *)(sysexBuffer_.data() + sysexBufferSize_);
+            e.sysex.size = event.sysexSize;
+            sysexBufferSize_ += event.sysexSize;
+            break;
+        }
+        case InputEvent::ParamValue:
+            e.header.size = sizeof(clap_event_param_value_t);
+            e.header.type = CLAP_EVENT_PARAM_VALUE;
+            e.paramValue.param_id = event.paramId;
+            e.paramValue.cookie = nullptr;
+            e.paramValue.note_id = event.noteId;
+            e.paramValue.port_index = event.portIndex;
+            e.paramValue.channel = event.channel;
+            e.paramValue.key = event.key;
+            e.paramValue.value = event.value;
+            break;
+        case InputEvent::ParamMod:
+            e.header.size = sizeof(clap_event_param_mod_t);
+            e.header.type = CLAP_EVENT_PARAM_MOD;
+            e.paramMod.param_id = event.paramId;
+            e.paramMod.cookie = nullptr;
+            e.paramMod.note_id = event.noteId;
+            e.paramMod.port_index = event.portIndex;
+            e.paramMod.channel = event.channel;
+            e.paramMod.key = event.key;
+            e.paramMod.amount = event.value;
+            break;
+        case InputEvent::NoteExpression:
+            e.header.size = sizeof(clap_event_note_expression_t);
+            e.header.type = CLAP_EVENT_NOTE_EXPRESSION;
+            e.noteExpression.expression_id = event.paramId; // expression id
+            e.noteExpression.note_id = event.noteId;
+            e.noteExpression.port_index = event.portIndex;
+            e.noteExpression.channel = event.channel;
+            e.noteExpression.key = event.key;
+            e.noteExpression.value = event.value;
+            break;
+        default:
+            continue;
+        }
+        e.header.time = time;
+        e.header.space_id = CLAP_CORE_EVENT_SPACE_ID;
+        e.header.flags = CLAP_EVENT_IS_LIVE;
+        count++;
+    }
+    numInputEvents_ = count;
+    // CLAP requires events to be sorted by sample time!
+    std::sort(inputEvents_.begin(), inputEvents_.begin() + count,
+              [](const ClapEventData& a, const ClapEventData& b){
+                  return a.header.time < b.header.time;
+              });
+}
+
+void CLAPPlugin::handleOutputEvents(){
+    if (listener_){
+        for (int i = 0; i < numOutputEvents_; ++i){
+            auto& event = outputEvents_[i];
+            switch (event.type){
+            case OutputEvent::Midi:
+                listener_->midiEvent(event.midi);
+                break;
+            case OutputEvent::Sysex:
+                listener_->sysexEvent(SysexEvent(event.sysexData, event.sysexSize));
+                break;
+            case OutputEvent::ParamValue:
+            {
+                auto it = paramIndexMap_.find(event.paramId);
+                if (it != paramIndexMap_.end()){
+                    listener_->parameterAutomated(it->second, event.value);
+                }
+                break;
+            }
+            }
+        }
+    }
+    numOutputEvents_ = 0;
+    outSysexBufferSize_ = 0;
+}
+
+void CLAPPlugin::suspend(){
+    if (processing_){
+        plugin_->stop_processing(plugin_);
+        processing_ = false;
+    }
+}
+
+void CLAPPlugin::resume(){
+    doActivate();
+    if (active_ && !processing_){
+        if (plugin_->start_processing(plugin_)){
+            processing_ = true;
+        } else {
+            LOG_ERROR("CLAPPlugin: couldn't start processing");
+        }
+    }
+}
+
+void CLAPPlugin::setBypass(Bypass state){
+    bypass_ = state;
+}
+
+void CLAPPlugin::setNumSpeakers(int *input, int numInputs, int *output, int numOutputs){
+    // CLAP busses are fixed, we just resize our buffer arrays
+    if ((int)audioInputs_.size() != numInputs || (int)audioOutputs_.size() != numOutputs){
+        LOG_WARNING("CLAPPlugin: channel mismatch for audio busses!");
+    }
+    audioInputs_.resize(numInputs);
+    audioOutputs_.resize(numOutputs);
+    for (int i = 0; i < numInputs; ++i){
+        audioInputs_[i].channel_count = input[i];
+        audioInputs_[i].latency = 0;
+        audioInputs_[i].constant_mask = 0;
+    }
+    for (int i = 0; i < numOutputs; ++i){
+        audioOutputs_[i].channel_count = output[i];
+        audioOutputs_[i].latency = 0;
+        audioOutputs_[i].constant_mask = 0;
+    }
+}
+
+int CLAPPlugin::getLatencySamples(){
+    if (active_ && latency_){
+        return latency_->get(plugin_);
+    }
+    return 0;
+}
+
+void CLAPPlugin::setTempoBPM(double tempo){
+    transport_.tempo = tempo;
+}
+
+void CLAPPlugin::setTimeSignature(int numerator, int denominator){
+    transport_.timeSigNum = numerator;
+    transport_.timeSigDenom = denominator;
+}
+
+void CLAPPlugin::setTransportPlaying(bool play){
+    transport_.playing = play;
+}
+
+void CLAPPlugin::setTransportRecording(bool record){
+    transport_.recording = record;
+}
+
+void CLAPPlugin::setTransportAutomationWriting(bool writing){
+    // LATER
+}
+
+void CLAPPlugin::setTransportAutomationReading(bool reading){
+    // LATER
+}
+
+void CLAPPlugin::setTransportCycleActive(bool active){
+    transport_.cycleActive = active;
+}
+
+void CLAPPlugin::setTransportCycleStart(double beat){
+    transport_.cycleStart = beat;
+}
+
+void CLAPPlugin::setTransportCycleEnd(double beat){
+    transport_.cycleEnd = beat;
+}
+
+void CLAPPlugin::setTransportPosition(double beat){
+    transport_.position = beat;
+}
+
+double CLAPPlugin::getTransportPosition() const {
+    return transport_.position;
+}
+
+void CLAPPlugin::sendMidiEvent(const MidiEvent& event){
+    InputEvent e;
+    e.type = InputEvent::Midi;
+    e.offset = event.delta;
+    e.midi = event;
+    eventQueue_.push(e);
+}
+
+void CLAPPlugin::sendSysexEvent(const SysexEvent& event){
+    auto data = new char[event.size];
+    memcpy(data, event.data, event.size);
+    InputEvent e;
+    e.type = InputEvent::Sysex;
+    e.offset = event.delta;
+    e.sysexData = data;
+    e.sysexSize = event.size;
+    eventQueue_.push(e);
+}
+
+void CLAPPlugin::setParameter(int index, float value, int sampleOffset){
+    if (index >= 0 && index < (int)paramIds_.size()){
+        InputEvent e;
+        e.type = InputEvent::ParamValue;
+        e.offset = sampleOffset;
+        e.paramId = paramIds_[index];
+        e.noteId = -1; // global parameter
+        e.channel = -1;
+        e.key = -1;
+        e.value = value;
+        eventQueue_.push(e);
+    } else {
+        LOG_ERROR("CLAPPlugin::setParameter: index out of range.");
+    }
+}
+
+bool CLAPPlugin::setParameter(int index, std::string_view str, int sampleOffset){
+    if (index >= 0 && index < (int)paramIds_.size()){
+        double value = 0;
+        std::string buffer(str); // text_to_value expects a null terminated string
+        if (params_ && params_->text_to_value(plugin_, paramIds_[index],
+                                              buffer.c_str(), &value)){
+            setParameter(index, value, sampleOffset);
+            return true;
+        }
+    }
+    return false;
+}
+
+float CLAPPlugin::getParameter(int index) const {
+    if (index >= 0 && index < (int)paramIds_.size()){
+        return paramCache_[index].load(std::memory_order_relaxed);
+    }
+    return 0;
+}
+
+size_t CLAPPlugin::getParameterString(int index, ParamStringBuffer& buffer) const {
+    if (index >= 0 && index < (int)paramIds_.size()){
+        double value = paramCache_[index].load(std::memory_order_relaxed);
+        if (params_ && params_->value_to_text(plugin_, paramIds_[index], value,
+                                              buffer.data(), buffer.size())){
+            return strlen(buffer.data());
+        }
+    }
+    buffer[0] = 0;
+    return 0;
+}
+
+void CLAPPlugin::setNoteModulation(int noteId, int channel, int key,
+                                   int paramIndex, float offset){
+    if (paramIndex >= 0 && paramIndex < (int)paramIds_.size()){
+        InputEvent e;
+        e.type = InputEvent::ParamMod;
+        e.offset = 0;
+        e.paramId = paramIds_[paramIndex];
+        e.noteId = noteId;
+        e.portIndex = 0;
+        e.channel = channel;
+        e.key = key;
+        e.value = offset;
+        eventQueue_.push(e);
+    } else {
+        LOG_ERROR("CLAPPlugin::setNoteModulation: param index out of range.");
+    }
+}
+
+void CLAPPlugin::sendNoteExpression(int noteId, int channel, int key,
+                                    int expressionId, double value){
+    if (expressionId >= CLAP_NOTE_EXPRESSION_VOLUME &&
+        expressionId <= CLAP_NOTE_EXPRESSION_PRESSURE){
+        InputEvent e;
+        e.type = InputEvent::NoteExpression;
+        e.offset = 0;
+        e.paramId = expressionId;
+        e.noteId = noteId;
+        e.portIndex = 0;
+        e.channel = channel;
+        e.key = key;
+        e.value = value;
+        eventQueue_.push(e);
+    } else {
+        LOG_ERROR("CLAPPlugin::sendNoteExpression: bad expression id.");
+    }
+}
+
+void CLAPPlugin::setProgram(int index){
+    LOG_ERROR("CLAPPlugin: programs not supported (yet)");
+}
+
+void CLAPPlugin::setProgramName(std::string_view name){
+    // ignore
+}
+
+int CLAPPlugin::getProgram() const {
+    return 0;
+}
+
+std::string CLAPPlugin::getProgramName() const {
+    return "";
+}
+
+std::string CLAPPlugin::getProgramNameIndexed(int index) const {
+    return "";
+}
+
+#define CLAP_STATE_ERROR "CLAP state serialization not supported in this prototype"
+
+void CLAPPlugin::readProgramFile(const std::string& path){
+    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+}
+
+void CLAPPlugin::readProgramData(const char *data, size_t size){
+    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+}
+
+void CLAPPlugin::writeProgramFile(const std::string& path){
+    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+}
+
+void CLAPPlugin::writeProgramData(std::string& buffer){
+    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+}
+
+void CLAPPlugin::readBankFile(const std::string& path){
+    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+}
+
+void CLAPPlugin::readBankData(const char *data, size_t size){
+    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+}
+
+void CLAPPlugin::writeBankFile(const std::string& path){
+    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+}
+
+void CLAPPlugin::writeBankData(std::string& buffer){
+    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+}
+
+#undef CLAP_STATE_ERROR
+
+void CLAPPlugin::openEditor(void *window){
+    LOG_ERROR("CLAPPlugin: editor not supported in this prototype");
+}
+
+void CLAPPlugin::closeEditor(){
+    // ignore
+}
+
+bool CLAPPlugin::getEditorRect(Rect& rect) const {
+    return false;
+}
+
+void CLAPPlugin::updateEditor(){
+    // ignore
+}
+
+void CLAPPlugin::checkEditorSize(int& width, int& height) const {
+    // ignore
+}
+
+void CLAPPlugin::resizeEditor(int width, int height){
+    // ignore
+}
+
+} // vst
+
+#endif // USE_CLAP

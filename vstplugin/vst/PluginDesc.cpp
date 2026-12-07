@@ -190,6 +190,13 @@ void PluginDesc::setUID(const char *uid){
 }
 #endif
 
+#if USE_CLAP
+void PluginDesc::setCLAPID(const std::string& _id){
+    type_ = PluginType::CLAP;
+    uniqueID = _id;
+}
+#endif
+
 static void conformPath(std::string& path){
     // replace backslashes
     for (auto& c : path){
@@ -445,6 +452,12 @@ void PluginDesc::serialize(std::ostream& file) const {
         return;
     }
     file << "[plugin]\n";
+#if USE_CLAP
+    if (type_ == PluginType::CLAP){
+        // the CLAP id is an arbitrary string, so we need an explicit type marker
+        file << "type=clap\n";
+    }
+#endif
     file << "path=" << path() << "\n";
     file << "id=" << uniqueID << "\n";
     file << "name=" << bashString(name) << "\n";
@@ -671,7 +684,16 @@ void PluginDesc::deserialize(std::istream& file, int versionMajor,
         #define MATCH(name, field) else if (name == key) { parseArg(field, value); }
         #define IGNORE(name) else if (name == key) {}
             try {
-                if (key == "id"){
+                if (key == "type"){
+#if USE_CLAP
+                    if (value == "clap"){
+                        type_ = PluginType::CLAP;
+                    } else
+#endif
+                    {
+                        throw Error("bad type: " + value);
+                    }
+                } else if (key == "id"){
                     if (value.size() == 8){
                         type_ = PluginType::VST2;
                         sscanf(&value[0], "%08X", &id_.id);
@@ -682,7 +704,12 @@ void PluginDesc::deserialize(std::istream& file, int versionMajor,
                             sscanf(&value[i * 2], "%02X", &temp);
                             id_.uid[i] = temp;
                         }
-                    } else {
+#if USE_CLAP
+                    } else if (type_ == PluginType::CLAP){
+                        // CLAP id: arbitrary string, nothing to do
+                    } else
+#endif
+                    {
                         throw Error("bad id!");
                     }
                     uniqueID = value;

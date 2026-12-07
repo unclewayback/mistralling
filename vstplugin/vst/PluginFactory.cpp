@@ -9,6 +9,9 @@
 #if USE_VST3
  #include "VST3Plugin.h"
 #endif
+#if USE_CLAP
+ #include "CLAPPlugin.h"
+#endif
 
 // for probing
 #ifdef _WIN32
@@ -43,6 +46,15 @@ IFactory::ptr IFactory::load(const std::string& path, bool probe){
         return std::make_shared<VST3Factory>(path, probe);
     #else
         throw Error(Error::ModuleError, "VST3 plug-ins not supported");
+    #endif
+    } else if (ext == ".clap"){
+    #if USE_CLAP
+        if (!pathExists(path)){
+            throw Error(Error::ModuleError, "No such file");
+        }
+        return std::make_shared<CLAPFactory>(path, probe);
+    #else
+        throw Error(Error::ModuleError, "CLAP plug-ins not supported");
     #endif
     } else {
     #if USE_VST2

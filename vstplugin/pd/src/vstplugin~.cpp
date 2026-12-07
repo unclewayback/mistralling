@@ -2410,6 +2410,59 @@ static void vstplugin_midi_sysex(t_vstplugin *x, t_symbol *s, int argc, t_atom *
     x->x_plugin->sendSysexEvent(SysexEvent(data.data(), data.size()));
 }
 
+/*~~~~~~~~~~~~ CLAP polyphonic modulation ~~~~~~~~~~~~*/
+
+// helper function
+static bool vstplugin_clap_check(t_vstplugin *x, const char *method){
+    if (x->x_plugin->info().type() != PluginType::CLAP){
+        pd_error(x, "%s: '%s' is only supported for CLAP plugins!", classname(x), method);
+        return false;
+    }
+    return true;
+}
+
+// send per-note parameter modulation
+// args: note_id channel key param_index offset
+// note_id, channel and key may be -1 (wildcard)!
+static void vstplugin_note_mod(t_vstplugin *x, t_symbol *s, int argc, t_atom *argv){
+    if (!x->check_plugin()) return;
+    if (argc < 5){
+        pd_error(x, "%s: 'note_mod' expects 5 arguments "
+                 "(note_id, channel, key, param_index, offset)", classname(x));
+        return;
+    }
+    if (!vstplugin_clap_check(x, "note_mod")) return;
+    int noteId = atom_getfloatarg(0, argc, argv);
+    int channel = atom_getfloatarg(1, argc, argv);
+    int key = atom_getfloatarg(2, argc, argv);
+    int paramIndex = atom_getfloatarg(3, argc, argv);
+    float offset = atom_getfloatarg(4, argc, argv);
+    if (paramIndex < 0 || paramIndex >= x->x_plugin->info().numParameters()){
+        pd_error(x, "%s: parameter index %d out of range!", classname(x), paramIndex);
+        return;
+    }
+    x->x_plugin->setNoteModulation(noteId, channel, key, paramIndex, offset);
+}
+
+// send note expression
+// args: note_id channel key expression_id value
+// note_id, channel and key may be -1 (wildcard)!
+static void vstplugin_note_expr(t_vstplugin *x, t_symbol *s, int argc, t_atom *argv){
+    if (!x->check_plugin()) return;
+    if (argc < 5){
+        pd_error(x, "%s: 'note_expr' expects 5 arguments "
+                 "(note_id, channel, key, expression_id, value)", classname(x));
+        return;
+    }
+    if (!vstplugin_clap_check(x, "note_expr")) return;
+    int noteId = atom_getfloatarg(0, argc, argv);
+    int channel = atom_getfloatarg(1, argc, argv);
+    int key = atom_getfloatarg(2, argc, argv);
+    int exprId = atom_getfloatarg(3, argc, argv);
+    float value = atom_getfloatarg(4, argc, argv);
+    x->x_plugin->sendNoteExpression(noteId, channel, key, exprId, value);
+}
+
 /*~~~~~~~~~~~~~~~~~~~~~~~~~~~~ programs ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~*/
 
 // set the current program by index
@@ -3172,7 +3225,8 @@ static t_class *vstplugin_class;
 void t_vstplugin::set_param(int index, float value, bool automated){
     if (index >= 0 && index < x_plugin->info().numParameters()){
         value = std::max(0.f, std::min(1.f, value));
-        int offset = x_plugin->info().type() == PluginType::VST3 ? get_sample_offset() : 0;
+        int offset = x_plugin->info().type() == PluginType::VST3
+                || x_plugin->info().type() == PluginType::CLAP ? get_sample_offset() : 0;
         x_plugin->setParameter(index, value, offset);
         if (deferred()) {
             x_editor->param_changed_deferred(index, automated);
@@ -3186,7 +3240,8 @@ void t_vstplugin::set_param(int index, float value, bool automated){
 
 void t_vstplugin::set_param(int index, const char *s, bool automated){
     if (index >= 0 && index < x_plugin->info().numParameters()){
-        int offset = x_plugin->info().type() == PluginType::VST3 ? get_sample_offset() : 0;
+        int offset = x_plugin->info().type() == PluginType::VST3
+                || x_plugin->info().type() == PluginType::CLAP ? get_sample_offset() : 0;
         if (!x_plugin->setParameter(index, s, offset)){
             pd_error(this, "%s: bad string value for parameter %d!", classname(this), index);
             // NB: some plugins don't just ignore bad string input, but reset the parameter to some value...
@@ -4198,6 +4253,9 @@ EXPORT void vstplugin_tilde_setup(void) {
     class_addmethod(vstplugin_class, (t_method)vstplugin_midi_polytouch, gensym("midi_polytouch"), A_FLOAT, A_FLOAT, A_FLOAT, A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_midi_touch, gensym("midi_touch"), A_FLOAT, A_FLOAT, A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_midi_sysex, gensym("midi_sysex"), A_GIMME, A_NULL);
+    // CLAP polyphonic modulation
+    class_addmethod(vstplugin_class, (t_method)vstplugin_note_mod, gensym("note_mod"), A_GIMME, A_NULL);
+    class_addmethod(vstplugin_class, (t_method)vstplugin_note_expr, gensym("note_expr"), A_GIMME, A_NULL);
     // programs
     class_addmethod(vstplugin_class, (t_method)vstplugin_program_set, gensym("program_set"), A_FLOAT, A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_program_get, gensym("program_get"), A_NULL);
