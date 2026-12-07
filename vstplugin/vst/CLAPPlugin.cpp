@@ -1030,6 +1030,17 @@ bool CLAPPlugin::checkEditorResizable(){
     return result;
 }
 
+bool CLAPPlugin::createGuiLazy(){
+    if (guiCreated_){
+        return true;
+    }
+    if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, false)){
+        return false;
+    }
+    guiCreated_ = true;
+    return true;
+}
+
 void CLAPPlugin::openEditor(void *window){
     if (editorOpen_){
         return;
@@ -1038,11 +1049,10 @@ void CLAPPlugin::openEditor(void *window){
         LOG_ERROR("CLAPPlugin: couldn't open editor");
         return;
     }
-    if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, false)){
+    if (!createGuiLazy()){
         LOG_ERROR("CLAPPlugin: couldn't create GUI");
         return;
     }
-    guiCreated_ = true;
     clap_window_t parent;
     parent.api = CLAP_WINDOW_API_X11;
     parent.x11 = (clap_xwnd)(uintptr_t)window;
@@ -1060,9 +1070,6 @@ void CLAPPlugin::openEditor(void *window){
 }
 
 void CLAPPlugin::closeEditor(){
-    if (!editorOpen_){
-        return;
-    }
     if (gui_ && guiCreated_){
         gui_->destroy(plugin_);
         guiCreated_ = false;
@@ -1072,7 +1079,12 @@ void CLAPPlugin::closeEditor(){
 }
 
 bool CLAPPlugin::getEditorRect(Rect& rect) const {
-    if (!gui_ || !guiCreated_){
+    if (!gui_){
+        return false;
+    }
+    // CLAP requires create() before get_size(); we keep the GUI alive for
+    // the subsequent openEditor() call (see the documented GUI sequence).
+    if (!const_cast<CLAPPlugin *>(this)->createGuiLazy()){
         return false;
     }
     uint32_t width = 0, height = 0;
@@ -1100,7 +1112,10 @@ void CLAPPlugin::checkEditorSize(int& width, int& height) const {
 
 void CLAPPlugin::resizeEditor(int width, int height){
     if (gui_ && guiCreated_){
-        if (!gui_->set_size(plugin_, width, height)){
+        // CLAP etiquette: only pass sizes adjusted by the plugin!
+        uint32_t w = width, h = height;
+        gui_->adjust_size(plugin_, &w, &h);
+        if (!gui_->set_size(plugin_, w, h)){
             LOG_ERROR("CLAPPlugin: couldn't resize editor");
         }
     }

@@ -181,6 +181,7 @@ class CLAPPlugin final : public IPlugin {
     // editor
     bool checkEditor() const;
     bool checkEditorResizable();
+    bool createGuiLazy();
 
     // NB: factory_ must be the first member, so it gets destructed last!
     IFactory::const_ptr factory_; // keep alive!

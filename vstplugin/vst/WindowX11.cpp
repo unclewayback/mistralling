@@ -610,7 +610,7 @@ void Window::doOpen(){
 
     // resize the window
     XMapWindow(display_, window_);
-    XMoveResizeWindow(display_, window_, rect_.x, rect_.y, rect_.x, rect_.y);
+    XMoveResizeWindow(display_, window_, rect_.x, rect_.y, rect_.w, rect_.h);
     XFlush(display_);
 
     // open VST editor
