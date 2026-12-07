@@ -7,6 +7,7 @@
 #if USE_CLAP
 
 #include <algorithm>
+#include <cassert>
 #include <cstring>
 #include <memory>
 
@@ -37,10 +38,88 @@ void CLAP_ABI hostLog(const struct clap_host *host, clap_log_severity severity,
     vst::logMessage(level, msg);
 }
 
+// resize the host window from an arbitrary (plugin) thread
+struct GuiResizeCmd {
+    IWindow *window;
+    int width;
+    int height;
+};
+
+void resizeWindow(void *user){
+    auto cmd = static_cast<GuiResizeCmd *>(user);
+    cmd->window->resize(cmd->width, cmd->height);
+    delete cmd;
+}
+
+void CLAP_ABI hostResizeHintsChanged(const struct clap_host *host){
+    LOG_DEBUG("CLAPPlugin: resize hints changed");
+}
+
+bool CLAP_ABI hostRequestResize(const struct clap_host *host, uint32_t width,
+                                uint32_t height){
+    auto plugin = (IPlugin *)host->host_data;
+    auto window = plugin->getWindow();
+    if (window){
+        if (UIThread::isCurrentThread()){
+            window->resize(width, height);
+        } else {
+            UIThread::callAsync(&resizeWindow,
+                                new GuiResizeCmd { window, (int)width, (int)height });
+        }
+    }
+    return true;
+}
+
+bool CLAP_ABI hostRequestShow(const struct clap_host *host){
+    LOG_DEBUG("CLAPPlugin: plugin requested to show the GUI");
+    // for embedded windows showing/hiding is managed by the host
+    return true;
+}
+
+bool CLAP_ABI hostRequestHide(const struct clap_host *host){
+    LOG_DEBUG("CLAPPlugin: plugin requested to hide the GUI");
+    return true;
+}
+
+void CLAP_ABI hostClosed(const struct clap_host *host, bool wasDestroyed){
+    LOG_DEBUG("CLAPPlugin: GUI closed by plugin (destroyed: " << wasDestroyed << ")");
+    auto plugin = (CLAPPlugin *)host->host_data;
+    plugin->onGuiClosed(wasDestroyed);
+}
+
+bool CLAP_ABI hostRegisterTimer(const struct clap_host *host, uint32_t periodMs,
+                                clap_id *timerId){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    return plugin->registerTimer(*timerId, periodMs);
+}
+
+bool CLAP_ABI hostUnregisterTimer(const struct clap_host *host, clap_id timerId){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    plugin->unregisterTimer(timerId);
+    return true;
+}
+
 const void *CLAP_ABI hostGetExtension(const struct clap_host *host, const char *id){
     if (!strcmp(id, CLAP_EXT_LOG)){
         static const clap_host_log_t log = { hostLog };
         return &log;
+    }
+    if (!strcmp(id, CLAP_EXT_GUI)){
+        static const clap_host_gui_t gui = {
+            &hostResizeHintsChanged,
+            &hostRequestResize,
+            &hostRequestShow,
+            &hostRequestHide,
+            &hostClosed
+        };
+        return &gui;
+    }
+    if (!strcmp(id, CLAP_EXT_TIMER_SUPPORT)){
+        static const clap_host_timer_support_t timer = {
+            &hostRegisterTimer,
+            &hostUnregisterTimer
+        };
+        return &timer;
     }
     return nullptr;
 }
@@ -130,15 +209,21 @@ std::unique_ptr<IPlugin> CLAPFactory::create(const std::string& name, bool edito
     if (plugins_.empty()){
         throw Error(Error::ModuleError, "Factory doesn't have any plugin(s)");
     }
-    // find plugin index
-    auto it = subPluginMap_.find(name);
-    if (it == subPluginMap_.end()){
+    // find plugin desc
+    auto it = pluginMap_.find(name);
+    if (it == pluginMap_.end()){
         throw Error(Error::ModuleError, "Can't find (sub)plugin '" + name + "'");
     }
-    auto index = it->second;
+    auto desc = it->second;
+    // find plugin index
+    auto it2 = subPluginMap_.find(name);
+    if (it2 == subPluginMap_.end()){
+        throw Error(Error::ModuleError, "Can't find index for (sub)plugin '" + name + "'");
+    }
+    auto index = it2->second;
 
     return std::make_unique<CLAPPlugin>(*const_cast<CLAPFactory *>(this), index,
-                                        shared_from_this(), nullptr);
+                                        shared_from_this(), desc, editor);
 }
 
 PluginDesc::const_ptr CLAPFactory::probePlugin(int id) const {
@@ -162,7 +247,7 @@ PluginDesc::const_ptr CLAPFactory::probePlugin(int id) const {
 
     // create (sub)plugin
     auto plugin = std::make_unique<CLAPPlugin>(*const_cast<CLAPFactory *>(this), id,
-                                               shared_from_this(), nullptr);
+                                               shared_from_this(), nullptr, false);
     return plugin->getInfo();
 }
 
@@ -268,7 +353,8 @@ bool CLAPPlugin::OutputEvents::tryPushEvent(const clap_event_header_t *event){
 /*///////////////////// CLAPPlugin /////////////////////*/
 
 CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
-                       IFactory::const_ptr f, PluginDesc::const_ptr desc)
+                       IFactory::const_ptr f, PluginDesc::const_ptr desc,
+                       bool editor)
     : info_(std::move(desc)), factory_(std::move(f)), clapFactory_(factory)
 {
     // setup host
@@ -291,6 +377,13 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
         throw Error(Error::PluginError, "Couldn't get plugin descriptor!");
     }
 
+    // NB: the host window must exist before init() so the plugin can
+    // register timers (e.g. for the GUI event loop)! Don't call checkEditor()
+    // because it would create the GUI.
+    if (editor && info_ && info_->editor()){
+        window_ = IWindow::create(*this);
+    }
+
     // create plugin
     LOG_DEBUG("CLAPPlugin: create plugin");
     plugin_ = clapFactory_.createPlugin(&host_, descriptor->id);
@@ -308,6 +401,7 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
     notePorts_ = (const clap_plugin_note_ports_t *)getExt(CLAP_EXT_NOTE_PORTS);
     params_ = (const clap_plugin_params_t *)getExt(CLAP_EXT_PARAMS);
     latency_ = (const clap_plugin_latency_t *)getExt(CLAP_EXT_LATENCY);
+    gui_ = (const clap_plugin_gui_t *)getExt(CLAP_EXT_GUI);
 
     // fill info
     if (newInfo){
@@ -370,11 +464,12 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
         bool isSynth = newInfo->category.find("instrument") != std::string::npos;
 
         uint32_t flags = 0;
-        // Phase 1: no editor support!
+        flags |= checkEditor() * PluginDesc::HasEditor;
         flags |= isSynth * PluginDesc::IsSynth;
         flags |= PluginDesc::SinglePrecision; // Phase 1: single precision only
         flags |= midiInput * PluginDesc::MidiInput;
         flags |= midiOutput * PluginDesc::MidiOutput;
+        flags |= checkEditorResizable() * PluginDesc::EditorResizable;
         newInfo->flags = flags;
 
         // parameters
@@ -416,6 +511,16 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
         }
     }
 
+    // preallocate audio busses with their default channel counts
+    audioInputs_.resize(info().numInputs());
+    for (size_t i = 0; i < audioInputs_.size(); ++i){
+        audioInputs_[i].channel_count = info().inputs[i].numChannels;
+    }
+    audioOutputs_.resize(info().numOutputs());
+    for (size_t i = 0; i < audioOutputs_.size(); ++i){
+        audioOutputs_[i].channel_count = info().outputs[i].numChannels;
+    }
+
     // preallocate event buffers
     inputEvents_.resize(kMaxInputEvents);
     outputEvents_.resize(kMaxOutputEvents);
@@ -434,6 +539,17 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
 }
 
 CLAPPlugin::~CLAPPlugin(){
+    // unregister plugin timers first, while the window is still alive!
+    for (auto& it : timerTokens_){
+        if (window_){
+            window_->unregisterTimer(it.second);
+        }
+        delete it.second;
+    }
+    timerTokens_.clear();
+    // close the editor first, while the plugin is still alive!
+    window_ = nullptr;
+    closeEditor();
     suspend();
     doDeactivate();
     if (plugin_){
@@ -695,10 +811,9 @@ void CLAPPlugin::setBypass(Bypass state){
 }
 
 void CLAPPlugin::setNumSpeakers(int *input, int numInputs, int *output, int numOutputs){
-    // CLAP busses are fixed, we just resize our buffer arrays
-    if ((int)audioInputs_.size() != numInputs || (int)audioOutputs_.size() != numOutputs){
-        LOG_WARNING("CLAPPlugin: channel mismatch for audio busses!");
-    }
+    // CLAP busses are fixed, we just set the channel counts (0 = inactive)
+    assert(numInputs == info().numInputs());
+    assert(numOutputs == info().numOutputs());
     audioInputs_.resize(numInputs);
     audioOutputs_.resize(numOutputs);
     for (int i = 0; i < numInputs; ++i){
@@ -925,28 +1040,154 @@ void CLAPPlugin::writeBankData(std::string& buffer){
 
 #undef CLAP_STATE_ERROR
 
+bool CLAPPlugin::checkEditor() const {
+    // Phase 2: embedded X11 windows only, no floating windows (yet)
+    return gui_ && gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false);
+}
+
+bool CLAPPlugin::checkEditorResizable(){
+    if (!gui_ || !gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false)){
+        return false;
+    }
+    // can_resize() is only guaranteed to work with an existing GUI,
+    // so we briefly create and destroy it.
+    if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, false)){
+        return false;
+    }
+    bool result = gui_->can_resize(plugin_);
+    gui_->destroy(plugin_);
+    return result;
+}
+
+bool CLAPPlugin::createGuiLazy(){
+    if (guiCreated_){
+        return true;
+    }
+    if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, false)){
+        return false;
+    }
+    guiCreated_ = true;
+    return true;
+}
+
 void CLAPPlugin::openEditor(void *window){
-    LOG_ERROR("CLAPPlugin: editor not supported in this prototype");
+    if (editorOpen_){
+        return;
+    }
+    if (!gui_ || !window){
+        LOG_ERROR("CLAPPlugin: couldn't open editor");
+        return;
+    }
+    if (!createGuiLazy()){
+        LOG_ERROR("CLAPPlugin: couldn't create GUI");
+        return;
+    }
+    clap_window_t parent;
+    parent.api = CLAP_WINDOW_API_X11;
+    parent.x11 = (clap_xwnd)(uintptr_t)window;
+    if (!gui_->set_parent(plugin_, &parent)){
+        LOG_ERROR("CLAPPlugin: couldn't embed GUI into parent window");
+        gui_->destroy(plugin_);
+        guiCreated_ = false;
+        return;
+    }
+    if (!gui_->show(plugin_)){
+        LOG_ERROR("CLAPPlugin: couldn't show GUI");
+    }
+    editorOpen_ = true;
+    LOG_DEBUG("CLAPPlugin: opened editor");
 }
 
 void CLAPPlugin::closeEditor(){
-    // ignore
+    if (gui_ && guiCreated_){
+        gui_->destroy(plugin_);
+        guiCreated_ = false;
+    }
+    editorOpen_ = false;
+    LOG_DEBUG("CLAPPlugin: closed editor");
 }
 
 bool CLAPPlugin::getEditorRect(Rect& rect) const {
+    if (!gui_){
+        return false;
+    }
+    // CLAP requires create() before get_size(); we keep the GUI alive for
+    // the subsequent openEditor() call (see the documented GUI sequence).
+    if (!const_cast<CLAPPlugin *>(this)->createGuiLazy()){
+        return false;
+    }
+    uint32_t width = 0, height = 0;
+    if (gui_->get_size(plugin_, &width, &height)){
+        rect.w = width;
+        rect.h = height;
+        return true;
+    }
     return false;
 }
 
 void CLAPPlugin::updateEditor(){
-    // ignore
+    // parameter changes are already pushed to the listener via output events
 }
 
 void CLAPPlugin::checkEditorSize(int& width, int& height) const {
-    // ignore
+    if (gui_ && guiCreated_){
+        uint32_t w = width, h = height;
+        if (gui_->adjust_size(plugin_, &w, &h)){
+            width = w;
+            height = h;
+        }
+    }
 }
 
 void CLAPPlugin::resizeEditor(int width, int height){
-    // ignore
+    if (gui_ && guiCreated_){
+        // CLAP etiquette: only pass sizes adjusted by the plugin!
+        uint32_t w = width, h = height;
+        gui_->adjust_size(plugin_, &w, &h);
+        if (!gui_->set_size(plugin_, w, h)){
+            LOG_ERROR("CLAPPlugin: couldn't resize editor");
+        }
+    }
+}
+
+void CLAPPlugin::onGuiClosed(bool wasDestroyed){
+    if (wasDestroyed){
+        guiCreated_ = false;
+    }
+    editorOpen_ = false;
+}
+
+bool CLAPPlugin::registerTimer(clap_id timerId, uint32_t periodMs){
+    if (!window_){
+        return false;
+    }
+    if (!timerSupport_){
+        timerSupport_ = (const clap_plugin_timer_support_t *)getExt(CLAP_EXT_TIMER_SUPPORT);
+        if (!timerSupport_){
+            return false;
+        }
+    }
+    auto token = new TimerToken { this, timerId };
+    timerTokens_[timerId] = token;
+    window_->registerTimer(periodMs, &TimerToken::fire, token);
+    return true;
+}
+
+void CLAPPlugin::unregisterTimer(clap_id timerId){
+    auto it = timerTokens_.find(timerId);
+    if (it != timerTokens_.end()){
+        if (window_){
+            window_->unregisterTimer(it->second);
+        }
+        delete it->second;
+        timerTokens_.erase(it);
+    }
+}
+
+void CLAPPlugin::fireTimer(clap_id timerId){
+    if (timerSupport_){
+        timerSupport_->on_timer(plugin_, timerId);
+    }
 }
 
 } // vst

@@ -43,7 +43,7 @@ class CLAPFactory final : public PluginFactory {
 class CLAPPlugin final : public IPlugin {
  public:
     CLAPPlugin(CLAPFactory& factory, uint32_t index,
-               IFactory::const_ptr f, PluginDesc::const_ptr desc);
+               IFactory::const_ptr f, PluginDesc::const_ptr desc, bool editor);
     ~CLAPPlugin();
 
     const PluginDesc& info() const override { return *info_; }
@@ -111,8 +111,16 @@ class CLAPPlugin final : public IPlugin {
     void resizeEditor(int width, int height) override;
 
     IWindow* getWindow() const override {
-        return nullptr; // Phase 1: no editor support
+        return window_.get();
     }
+
+    // called by the host GUI callbacks (clap_host_gui_t)
+    void onGuiClosed(bool wasDestroyed);
+
+    // called by the host timer callbacks (clap_host_timer_support_t)
+    bool registerTimer(clap_id timerId, uint32_t periodMs);
+    void unregisterTimer(clap_id timerId);
+    void fireTimer(clap_id timerId);
  private:
     // union of all CLAP core events we send to the plugin
     union ClapEventData {
@@ -175,6 +183,11 @@ class CLAPPlugin final : public IPlugin {
 
     const void *getExt(const char *id) const; // plugin extension helper
 
+    // editor
+    bool checkEditor() const;
+    bool checkEditorResizable();
+    bool createGuiLazy();
+
     // NB: factory_ must be the first member, so it gets destructed last!
     IFactory::const_ptr factory_; // keep alive!
     PluginDesc::const_ptr info_;
@@ -187,6 +200,8 @@ class CLAPPlugin final : public IPlugin {
     const clap_plugin_note_ports_t *notePorts_ = nullptr;
     const clap_plugin_params_t *params_ = nullptr;
     const clap_plugin_latency_t *latency_ = nullptr;
+    const clap_plugin_gui_t *gui_ = nullptr;
+    const clap_plugin_timer_support_t *timerSupport_ = nullptr;
 
     // state
     bool active_ = false;
@@ -242,6 +257,23 @@ class CLAPPlugin final : public IPlugin {
     } transport_;
 
     IPluginListener* listener_ = nullptr;
+
+    // editor
+    bool editorOpen_ = false;
+    bool guiCreated_ = false;
+    IWindow::ptr window_;
+
+    // active plugin timers: timer id -> token
+    struct TimerToken {
+        CLAPPlugin *plugin;
+        clap_id timerId;
+
+        static void fire(void *user){
+            auto token = static_cast<TimerToken *>(user);
+            token->plugin->fireTimer(token->timerId);
+        }
+    };
+    std::unordered_map<clap_id, TimerToken *> timerTokens_;
 };
 
 } // vst
