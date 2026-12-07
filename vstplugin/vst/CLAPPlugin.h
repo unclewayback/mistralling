@@ -1,0 +1,249 @@
+#pragma once
+
+#include "Interface.h"
+#include "PluginFactory.h"
+#include "Lockfree.h"
+
+#if USE_CLAP
+
+#include "clap/clap.h"
+
+#include <atomic>
+#include <unordered_map>
+#include <vector>
+
+namespace vst {
+
+class CLAPFactory final : public PluginFactory {
+ public:
+    CLAPFactory(const std::string& path, bool probe);
+    ~CLAPFactory();
+
+    // probe a single plugin
+    PluginDesc::const_ptr probePlugin(int id) const override;
+    // create a new plugin instance
+    IPlugin::ptr create(const std::string& name, bool editor) const override;
+    // get the plugin descriptor by index (must call doLoad() first!)
+    const clap_plugin_descriptor_t *getDescriptor(uint32_t index) const;
+    // create a plugin instance by its id (must call doLoad() first!)
+    const clap_plugin_t *createPlugin(const clap_host_t *host,
+                                      const char *pluginId) const;
+ private:
+    void doLoad();
+    const clap_plugin_entry_t *entry_ = nullptr;
+    const clap_plugin_factory_t *clapFactory_ = nullptr;
+    bool initialized_ = false;
+    // subplugins
+    PluginDesc::SubPluginList subPlugins_;
+    std::unordered_map<std::string, int> subPluginMap_;
+};
+
+//----------------------------------------------------------------------
+
+class CLAPPlugin final : public IPlugin {
+ public:
+    CLAPPlugin(CLAPFactory& factory, uint32_t index,
+               IFactory::const_ptr f, PluginDesc::const_ptr desc);
+    ~CLAPPlugin();
+
+    const PluginDesc& info() const override { return *info_; }
+    PluginDesc::const_ptr getInfo() const { return info_; }
+
+    void setupProcessing(double sampleRate, int maxBlockSize,
+                         ProcessPrecision precision, ProcessMode mode) override;
+    void process(ProcessData& data) override;
+    void suspend() override;
+    void resume() override;
+    void setBypass(Bypass state) override;
+    void setNumSpeakers(int *input, int numInputs, int *output, int numOutputs) override;
+    int getLatencySamples() override;
+
+    void setListener(IPluginListener* listener) override {
+        listener_ = listener;
+    }
+
+    void setTempoBPM(double tempo) override;
+    void setTimeSignature(int numerator, int denominator) override;
+    void setTransportPlaying(bool play) override;
+    void setTransportRecording(bool record) override;
+    void setTransportAutomationWriting(bool writing) override;
+    void setTransportAutomationReading(bool reading) override;
+    void setTransportCycleActive(bool active) override;
+    void setTransportCycleStart(double beat) override;
+    void setTransportCycleEnd(double beat) override;
+    void setTransportPosition(double beat) override;
+    double getTransportPosition() const override;
+
+    void sendMidiEvent(const MidiEvent& event) override;
+    void sendSysexEvent(const SysexEvent& event) override;
+
+    void setParameter(int index, float value, int sampleOffset = 0) override;
+    bool setParameter(int index, std::string_view str, int sampleOffset = 0) override;
+    float getParameter(int index) const override;
+    size_t getParameterString(int index, ParamStringBuffer& buffer) const override;
+
+    // CLAP only: polyphonic modulation
+    void setNoteModulation(int noteId, int channel, int key,
+                           int paramIndex, float offset) override;
+    void sendNoteExpression(int noteId, int channel, int key,
+                            int expressionId, double value) override;
+
+    void setProgram(int index) override;
+    void setProgramName(std::string_view name) override;
+    int getProgram() const override;
+    std::string getProgramName() const override;
+    std::string getProgramNameIndexed(int index) const override;
+
+    void readProgramFile(const std::string& path) override;
+    void readProgramData(const char *data, size_t size) override;
+    void writeProgramFile(const std::string& path) override;
+    void writeProgramData(std::string& buffer) override;
+    void readBankFile(const std::string& path) override;
+    void readBankData(const char *data, size_t size) override;
+    void writeBankFile(const std::string& path) override;
+    void writeBankData(std::string& buffer) override;
+
+    void openEditor(void *window) override;
+    void closeEditor() override;
+    bool getEditorRect(Rect& rect) const override;
+    void updateEditor() override;
+    void checkEditorSize(int& width, int& height) const override;
+    void resizeEditor(int width, int height) override;
+
+    IWindow* getWindow() const override {
+        return nullptr; // Phase 1: no editor support
+    }
+ private:
+    // union of all CLAP core events we send to the plugin
+    union ClapEventData {
+        clap_event_header_t header;
+        clap_event_note_t note;
+        clap_event_note_expression_t noteExpression;
+        clap_event_param_value_t paramValue;
+        clap_event_param_mod_t paramMod;
+        clap_event_midi_t midi;
+        clap_event_midi_sysex_t sysex;
+    };
+
+    // pending input event (produced on the message/NRT thread)
+    struct InputEvent {
+        enum Type {
+            Midi,
+            Sysex,
+            ParamValue,
+            ParamMod,
+            NoteExpression
+        };
+        Type type;
+        int32_t offset; // sample offset within the block
+        int32_t noteId = -1;
+        int16_t portIndex = 0;
+        int16_t channel = -1;
+        int16_t key = -1;
+        uint32_t paramId = 0;
+        double value = 0; // param value / modulation amount / expression value
+        MidiEvent midi;
+        char *sysexData = nullptr; // heap allocated, freed by the consumer!
+        int32_t sysexSize = 0;
+    };
+    using InputEventQueue = UnboundedMPSCQueue<InputEvent>;
+
+    // collected output event (produced by the plugin during process())
+    struct OutputEvent {
+        enum Type {
+            Midi,
+            Sysex,
+            ParamValue
+        };
+        Type type = Midi;
+        MidiEvent midi;
+        uint32_t paramId = 0;
+        double value = 0;
+        const char *sysexData = nullptr; // points into outSysexBuffer_!
+        int32_t sysexSize = 0;
+    };
+
+    // audio-thread side of the input event list
+    struct InputEvents;
+    // audio-thread side of the output event list
+    struct OutputEvents;
+
+    void doActivate();
+    void doDeactivate();
+    void collectInputEvents(int numSamples);
+    void handleOutputEvents();
+
+    const void *getExt(const char *id) const; // plugin extension helper
+
+    // NB: factory_ must be the first member, so it gets destructed last!
+    IFactory::const_ptr factory_; // keep alive!
+    PluginDesc::const_ptr info_;
+    CLAPFactory& clapFactory_;
+
+    clap_host_t host_;
+    const clap_plugin_t *plugin_ = nullptr;
+    // plugin extensions
+    const clap_plugin_audio_ports_t *audioPorts_ = nullptr;
+    const clap_plugin_note_ports_t *notePorts_ = nullptr;
+    const clap_plugin_params_t *params_ = nullptr;
+    const clap_plugin_latency_t *latency_ = nullptr;
+
+    // state
+    bool active_ = false;
+    bool processing_ = false;
+    double sampleRate_ = 44100;
+    uint32_t maxBlockSize_ = 64;
+    Bypass bypass_ = Bypass::Off;
+    ProcessMode mode_ = ProcessMode::Realtime;
+    int64_t steadyTime_ = 0;
+
+    // parameters
+    std::vector<clap_id> paramIds_; // index -> param id
+    std::unordered_map<clap_id, int> paramIndexMap_; // param id -> index
+    std::unique_ptr<std::atomic<float>[]> paramCache_;
+
+    // audio buffers (preallocated)
+    std::vector<clap_audio_buffer_t> audioInputs_;
+    std::vector<clap_audio_buffer_t> audioOutputs_;
+
+    // transport event passed to process()
+    clap_event_transport_t transportEvent_;
+
+    // event list adapters passed to process()
+    InputEvents *inputEventsList_ = nullptr;
+    OutputEvents *outputEventsList_ = nullptr;
+
+    // input events
+    static constexpr int kMaxInputEvents = 256;
+    std::vector<ClapEventData> inputEvents_; // preallocated storage
+    int numInputEvents_ = 0;
+    std::vector<char> sysexBuffer_; // preallocated sysex storage
+    size_t sysexBufferSize_ = 0;
+    InputEventQueue eventQueue_;
+
+    // output events
+    static constexpr int kMaxOutputEvents = 64;
+    std::vector<OutputEvent> outputEvents_; // preallocated storage
+    int numOutputEvents_ = 0;
+    std::vector<char> outSysexBuffer_; // preallocated sysex storage
+    size_t outSysexBufferSize_ = 0;
+
+    // transport
+    struct {
+        std::atomic<double> tempo {120.0};
+        std::atomic<int> timeSigNum {4};
+        std::atomic<int> timeSigDenom {4};
+        std::atomic<bool> playing {false};
+        std::atomic<bool> recording {false};
+        std::atomic<bool> cycleActive {false};
+        std::atomic<double> cycleStart {0.0};
+        std::atomic<double> cycleEnd {0.0};
+        std::atomic<double> position {0.0};
+    } transport_;
+
+    IPluginListener* listener_ = nullptr;
+};
+
+} // vst
+
+#endif // USE_CLAP

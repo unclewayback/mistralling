@@ -42,6 +42,9 @@ static const std::vector<const char *> platformExtensions = {
 #if USE_VST3
     ".vst3",
 #endif // VST3
+#if USE_CLAP
+    ".clap",
+#endif // CLAP
 };
 
 const std::vector<const char *>& getPluginExtensions() {
@@ -143,6 +146,21 @@ static const std::vector<const char *> defaultSearchPaths = {
     "~/.vst3", "/usr/local/lib/vst3", "/usr/lib/vst3"
   #endif
 #endif // VST3
+/*---- CLAP ----*/
+#if USE_CLAP
+    // macOS
+  #ifdef __APPLE__
+    "~/Library/Audio/Plug-Ins/CLAP", "/Library/Audio/Plug-Ins/CLAP"
+  #endif
+    // Windows
+  #ifdef _WIN32
+    PROGRAMFILES("Common Files\\CLAP")
+  #endif
+    // Linux
+  #ifdef __linux__
+    "~/.clap", "/usr/local/lib/clap", "/usr/lib/clap"
+  #endif
+#endif // CLAP
 };
 
 #if USE_WINE

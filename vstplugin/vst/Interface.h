@@ -36,6 +36,10 @@
 #define USE_VST3 1
 #endif
 
+#ifndef USE_CLAP
+#define USE_CLAP 1
+#endif
+
 #if defined(__WINE__)
 # define USE_BRIDGE 1
 #else
@@ -148,7 +152,8 @@ enum class Bypass {
 
 enum class PluginType {
     VST2,
-    VST3
+    VST3,
+    CLAP
 };
 
 struct Rect {
@@ -264,6 +269,14 @@ class IPlugin {
     // VST2 only
     virtual int canDo(const char *what) const { return 0; }
     virtual intptr_t vendorSpecific(int index, intptr_t value, void *p, float opt) { return 0; }
+
+    // CLAP only: polyphonic per-note parameter modulation.
+    // noteId/channel/key may be -1 (wildcard) per the CLAP spec.
+    virtual void setNoteModulation(int noteId, int channel, int key,
+                                   int paramIndex, float offset) {}
+    // CLAP only: note expression (e.g. MPE style per-voice control)
+    virtual void sendNoteExpression(int noteId, int channel, int key,
+                                    int expressionId, double value) {}
 };
 
 class IFactory;

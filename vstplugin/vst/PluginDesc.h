@@ -41,6 +41,9 @@ public:
         return id_.uid;
     }
 #endif
+#if USE_CLAP
+    void setCLAPID(const std::string& _id); // CLAP
+#endif
     struct SubPlugin {
         std::string name;
         int id;
@@ -54,6 +57,9 @@ public:
         if (type_ == PluginType::VST3){
             // VST3: plug-in name + ".vst3"
             return name + ".vst3";
+        } else if (type_ == PluginType::CLAP){
+            // CLAP: plug-in name + ".clap"
+            return name + ".clap";
         } else {
             // VST2: plug-in name
             return name;
