@@ -7,6 +7,7 @@
 #if USE_CLAP
 
 #include <algorithm>
+#include <cassert>
 #include <cstring>
 #include <memory>
 
@@ -484,6 +485,16 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
         }
     }
 
+    // preallocate audio busses with their default channel counts
+    audioInputs_.resize(info().numInputs());
+    for (size_t i = 0; i < audioInputs_.size(); ++i){
+        audioInputs_[i].channel_count = info().inputs[i].numChannels;
+    }
+    audioOutputs_.resize(info().numOutputs());
+    for (size_t i = 0; i < audioOutputs_.size(); ++i){
+        audioOutputs_[i].channel_count = info().outputs[i].numChannels;
+    }
+
     // preallocate event buffers
     inputEvents_.resize(kMaxInputEvents);
     outputEvents_.resize(kMaxOutputEvents);
@@ -771,10 +782,9 @@ void CLAPPlugin::setBypass(Bypass state){
 }
 
 void CLAPPlugin::setNumSpeakers(int *input, int numInputs, int *output, int numOutputs){
-    // CLAP busses are fixed, we just resize our buffer arrays
-    if ((int)audioInputs_.size() != numInputs || (int)audioOutputs_.size() != numOutputs){
-        LOG_WARNING("CLAPPlugin: channel mismatch for audio busses!");
-    }
+    // CLAP busses are fixed, we just set the channel counts (0 = inactive)
+    assert(numInputs == info().numInputs());
+    assert(numOutputs == info().numOutputs());
     audioInputs_.resize(numInputs);
     audioOutputs_.resize(numOutputs);
     for (int i = 0; i < numInputs; ++i){
