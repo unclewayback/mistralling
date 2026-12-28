@@ -1,5 +1,6 @@
 #include "CLAPPlugin.h"
 
+#include "FileUtils.h"
 #include "Log.h"
 #include "MiscUtils.h"
 #include "Sync.h"
@@ -99,6 +100,32 @@ bool CLAP_ABI hostUnregisterTimer(const struct clap_host *host, clap_id timerId)
     return true;
 }
 
+void CLAP_ABI hostStateMarkDirty(const struct clap_host *host){
+    LOG_DEBUG("CLAPPlugin: plugin state is dirty");
+}
+
+void CLAP_ABI hostParamsRescan(const struct clap_host *host,
+                               clap_param_rescan_flags flags){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    if (flags & CLAP_PARAM_RESCAN_VALUES){
+        // refresh the cached parameter values (e.g. after a state load)
+        plugin->updateParamCache();
+    }
+    if (flags & ~(CLAP_PARAM_RESCAN_VALUES | CLAP_PARAM_RESCAN_TEXT)){
+        LOG_WARNING("CLAPPlugin: parameter list rescan not supported, "
+                    "ignoring!");
+    }
+}
+
+void CLAP_ABI hostParamsClear(const struct clap_host *host, clap_id paramId,
+                              clap_param_clear_flags flags){
+    LOG_DEBUG("CLAPPlugin: clear parameter " << paramId << " (flags: " << flags << ")");
+}
+
+void CLAP_ABI hostParamsRequestFlush(const struct clap_host *host){
+    LOG_DEBUG("CLAPPlugin: plugin requested parameter flush");
+}
+
 const void *CLAP_ABI hostGetExtension(const struct clap_host *host, const char *id){
     if (!strcmp(id, CLAP_EXT_LOG)){
         static const clap_host_log_t log = { hostLog };
@@ -120,6 +147,20 @@ const void *CLAP_ABI hostGetExtension(const struct clap_host *host, const char *
             &hostUnregisterTimer
         };
         return &timer;
+    }
+    if (!strcmp(id, CLAP_EXT_STATE)){
+        static const clap_host_state_t state = {
+            &hostStateMarkDirty
+        };
+        return &state;
+    }
+    if (!strcmp(id, CLAP_EXT_PARAMS)){
+        static const clap_host_params_t params = {
+            &hostParamsRescan,
+            &hostParamsClear,
+            &hostParamsRequestFlush
+        };
+        return &params;
     }
     return nullptr;
 }
@@ -402,6 +443,7 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
     params_ = (const clap_plugin_params_t *)getExt(CLAP_EXT_PARAMS);
     latency_ = (const clap_plugin_latency_t *)getExt(CLAP_EXT_LATENCY);
     gui_ = (const clap_plugin_gui_t *)getExt(CLAP_EXT_GUI);
+    state_ = (const clap_plugin_state_t *)getExt(CLAP_EXT_STATE);
 
     // fill info
     if (newInfo){
@@ -1004,38 +1046,118 @@ std::string CLAPPlugin::getProgramNameIndexed(int index) const {
     return "";
 }
 
-#define CLAP_STATE_ERROR "CLAP state serialization not supported in this prototype"
+/*///////////////////// clap_plugin_state /////////////////////*/
+
+// CLAP streams are pull/push based and may transfer fewer bytes than
+// requested, so we wrap our memory buffers accordingly.
+
+struct StateReadStream {
+    const char *data;
+    size_t size;
+    size_t pos = 0;
+};
+
+int64_t CLAP_ABI stateReadStream(const struct clap_istream *stream,
+                                 void *buffer, uint64_t size){
+    auto ctx = (StateReadStream *)stream->ctx;
+    uint64_t available = ctx->size - ctx->pos;
+    uint64_t bytes = std::min<uint64_t>(size, available);
+    memcpy(buffer, ctx->data + ctx->pos, bytes);
+    ctx->pos += bytes;
+    return (int64_t)bytes; // 0 indicates end of file
+}
+
+int64_t CLAP_ABI stateWriteStream(const struct clap_ostream *stream,
+                                  const void *buffer, uint64_t size){
+    auto out = (std::string *)stream->ctx;
+    try {
+        out->append((const char *)buffer, size);
+    } catch (const std::exception& e){
+        LOG_ERROR("CLAPPlugin: couldn't write state: " << e.what());
+        return -1;
+    }
+    return (int64_t)size;
+}
+
+void CLAPPlugin::updateParamCache(){
+    if (params_){
+        for (size_t i = 0; i < paramIds_.size(); ++i){
+            double value = 0;
+            if (params_->get_value(plugin_, paramIds_[i], &value)){
+                paramCache_[i].store(value, std::memory_order_relaxed);
+            }
+        }
+    }
+}
+
+#define CLAP_STATE_ERROR "CLAP plugin does not support state serialization"
 
 void CLAPPlugin::readProgramFile(const std::string& path){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    File file(path, File::READ);
+    if (!file.is_open()){
+        throw Error("couldn't open file " + path);
+    }
+    IPlugin::readProgramData(file.readAll());
 }
 
 void CLAPPlugin::readProgramData(const char *data, size_t size){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    if (!state_ || !state_->load){
+        throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    }
+    StateReadStream ctx { data, size };
+    clap_istream_t stream;
+    stream.ctx = &ctx;
+    stream.read = &stateReadStream;
+    if (!state_->load(plugin_, &stream)){
+        throw Error(Error::PluginError, "couldn't restore CLAP plugin state");
+    }
+    LOG_DEBUG("CLAPPlugin: restored plugin state");
+    // the plugin may have changed parameter values (and notified us via
+    // clap_host_params.rescan(CLAP_PARAM_RESCAN_VALUES)), but refresh the
+    // cache anyway, just to be sure
+    updateParamCache();
 }
 
 void CLAPPlugin::writeProgramFile(const std::string& path){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    std::string buffer;
+    writeProgramData(buffer);
+    File file(path, File::WRITE);
+    if (!file.is_open()){
+        throw Error("couldn't create file " + path);
+    }
+    file.write(buffer.data(), buffer.size());
 }
 
 void CLAPPlugin::writeProgramData(std::string& buffer){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    if (!state_ || !state_->save){
+        throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    }
+    buffer.clear();
+    clap_ostream_t stream;
+    stream.ctx = &buffer;
+    stream.write = &stateWriteStream;
+    if (!state_->save(plugin_, &stream)){
+        throw Error(Error::PluginError, "couldn't save CLAP plugin state");
+    }
+    LOG_DEBUG("CLAPPlugin: saved plugin state (" << buffer.size() << " bytes)");
 }
 
+// CLAP has no bank concept, so bank methods simply alias the program methods.
+
 void CLAPPlugin::readBankFile(const std::string& path){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    readProgramFile(path);
 }
 
 void CLAPPlugin::readBankData(const char *data, size_t size){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    readProgramData(data, size);
 }
 
 void CLAPPlugin::writeBankFile(const std::string& path){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    writeProgramFile(path);
 }
 
 void CLAPPlugin::writeBankData(std::string& buffer){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    writeProgramData(buffer);
 }
 
 #undef CLAP_STATE_ERROR

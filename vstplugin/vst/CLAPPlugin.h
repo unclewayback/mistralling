@@ -121,6 +121,9 @@ class CLAPPlugin final : public IPlugin {
     bool registerTimer(clap_id timerId, uint32_t periodMs);
     void unregisterTimer(clap_id timerId);
     void fireTimer(clap_id timerId);
+    // refresh the parameter value cache from the plugin
+    // (called by clap_host_params.rescan)
+    void updateParamCache();
  private:
     // union of all CLAP core events we send to the plugin
     union ClapEventData {
@@ -202,6 +205,7 @@ class CLAPPlugin final : public IPlugin {
     const clap_plugin_latency_t *latency_ = nullptr;
     const clap_plugin_gui_t *gui_ = nullptr;
     const clap_plugin_timer_support_t *timerSupport_ = nullptr;
+    const clap_plugin_state_t *state_ = nullptr;
 
     // state
     bool active_ = false;
