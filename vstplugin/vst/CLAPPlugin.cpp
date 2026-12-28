@@ -819,6 +819,11 @@ void CLAPPlugin::handleOutputEvents(){
             {
                 auto it = paramIndexMap_.find(event.paramId);
                 if (it != paramIndexMap_.end()){
+                    // the plugin changed the parameter itself (e.g. from its
+                    // own GUI) - keep the cache in sync so param_get() is up
+                    // to date
+                    paramCache_[it->second].store(event.value,
+                                                  std::memory_order_relaxed);
                     listener_->parameterAutomated(it->second, event.value);
                 }
                 break;
