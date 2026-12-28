@@ -121,6 +121,12 @@ class CLAPPlugin final : public IPlugin {
     bool registerTimer(clap_id timerId, uint32_t periodMs);
     void unregisterTimer(clap_id timerId);
     void fireTimer(clap_id timerId);
+    // called by clap_host.request_callback / clap_host_params.request_flush;
+    // they only set pending flags, the actual work happens in
+    // pumpPluginEvents() on a non-audio thread
+    void onRequestCallback(){ mainThreadCallbackPending_ = true; }
+    void onParamsFlushRequest(){ paramsFlushPending_ = true; }
+
     // refresh the parameter value cache from the plugin
     // (called by clap_host_params.rescan)
     void updateParamCache();
@@ -187,6 +193,7 @@ class CLAPPlugin final : public IPlugin {
     void doDeactivate();
     void collectInputEvents(int numSamples);
     void handleOutputEvents();
+    void dispatchOutputEvent(const OutputEvent& event) const;
 
     const void *getExt(const char *id) const; // plugin extension helper
 
@@ -291,6 +298,34 @@ class CLAPPlugin final : public IPlugin {
     };
     ParamRefreshTimer *paramRefresh_ = nullptr;
     void finishParamRefresh(ParamRefreshTimer *timer);
+
+    // pending plugin->host requests, served by pumpPluginEvents()
+    mutable std::atomic<bool> mainThreadCallbackPending_{false};
+    mutable std::atomic<bool> paramsFlushPending_{false};
+    // must be called on a non-audio thread!
+    void pumpPluginEvents() const;
+    void doFlushParams() const;
+
+    // output events collected by clap_plugin_params.flush() (non-RT thread);
+    // we can't reuse the process() event storage because it would race with
+    // the audio thread
+    struct FlushEvents {
+        CLAPPlugin& plugin;
+        clap_output_events_t list;
+        std::vector<OutputEvent> events;
+
+        explicit FlushEvents(CLAPPlugin& p)
+            : plugin(p)
+        {
+            list.ctx = this;
+            list.try_push = &tryPush;
+        }
+
+        static bool CLAP_ABI tryPush(const clap_output_events *l,
+                                     const clap_event_header_t *event);
+        bool tryFlushEvent(const clap_event_header_t *event);
+    };
+    FlushEvents *flushEvents_ = nullptr;
 };
 
 } // vst
