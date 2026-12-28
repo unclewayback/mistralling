@@ -124,6 +124,10 @@ class CLAPPlugin final : public IPlugin {
     // refresh the parameter value cache from the plugin
     // (called by clap_host_params.rescan)
     void updateParamCache();
+    // schedule a few delayed cache refreshes on the UI event loop; JUCE based
+    // plug-ins (e.g. Surge XT) apply loaded state to their parameter objects
+    // asynchronously, so a synchronous refresh reads stale values
+    void scheduleParamRefresh();
  private:
     // union of all CLAP core events we send to the plugin
     union ClapEventData {
@@ -278,6 +282,15 @@ class CLAPPlugin final : public IPlugin {
         }
     };
     std::unordered_map<clap_id, TimerToken *> timerTokens_;
+
+    // one-shot delayed parameter cache refresh (see scheduleParamRefresh())
+    struct ParamRefreshTimer {
+        CLAPPlugin *plugin;
+        int countdown;
+        static void fire(void *user);
+    };
+    ParamRefreshTimer *paramRefresh_ = nullptr;
+    void finishParamRefresh(ParamRefreshTimer *timer);
 };
 
 } // vst

@@ -18,6 +18,10 @@ namespace {
 
 // host callbacks
 
+// delayed parameter cache refresh after state loads
+static constexpr int kParamRefreshInterval = 50; // ms
+static constexpr int kParamRefreshTicks = 4; // total window: 200 ms
+
 void CLAP_ABI hostLog(const struct clap_host *host, clap_log_severity severity,
                       const char *msg){
     int level = LOG_LEVEL_ERROR;
@@ -110,6 +114,9 @@ void CLAP_ABI hostParamsRescan(const struct clap_host *host,
     if (flags & CLAP_PARAM_RESCAN_VALUES){
         // refresh the cached parameter values (e.g. after a state load)
         plugin->updateParamCache();
+        // JUCE based plug-ins apply the new values asynchronously, so
+        // schedule a few delayed refreshes as well
+        plugin->scheduleParamRefresh();
     }
     if (flags & ~(CLAP_PARAM_RESCAN_VALUES | CLAP_PARAM_RESCAN_TEXT)){
         LOG_WARNING("CLAPPlugin: parameter list rescan not supported, "
@@ -589,6 +596,13 @@ CLAPPlugin::~CLAPPlugin(){
         delete it.second;
     }
     timerTokens_.clear();
+    if (paramRefresh_){
+        if (window_){
+            window_->unregisterTimer(paramRefresh_);
+        }
+        delete paramRefresh_;
+        paramRefresh_ = nullptr;
+    }
     // close the editor first, while the plugin is still alive!
     window_ = nullptr;
     closeEditor();
@@ -1121,6 +1135,10 @@ void CLAPPlugin::readProgramData(const char *data, size_t size){
     // clap_host_params.rescan(CLAP_PARAM_RESCAN_VALUES)), but refresh the
     // cache anyway, just to be sure
     updateParamCache();
+    // JUCE based plug-ins apply the loaded state to their parameter objects
+    // asynchronously on the UI event loop, so refresh the cache a few more
+    // times with a delay to catch up
+    scheduleParamRefresh();
 }
 
 void CLAPPlugin::writeProgramFile(const std::string& path){
@@ -1315,6 +1333,41 @@ void CLAPPlugin::fireTimer(clap_id timerId){
     if (timerSupport_){
         timerSupport_->on_timer(plugin_, timerId);
     }
+}
+
+/*///////////////////// delayed param cache refresh /////////////////////*/
+
+void CLAPPlugin::ParamRefreshTimer::fire(void *user){
+    auto timer = static_cast<ParamRefreshTimer *>(user);
+    // NB: we run on the UI event loop, just like the plugin's own timers.
+    // This is where JUCE based plug-ins finally apply their loaded state to
+    // the parameter objects, so reading the values here is safe(ish) and,
+    // more importantly, actually yields the new values.
+    timer->plugin->updateParamCache();
+    if (--timer->countdown <= 0){
+        timer->plugin->finishParamRefresh(timer);
+    }
+}
+
+void CLAPPlugin::scheduleParamRefresh(){
+    if (!window_){
+        return; // headless: no UI event pump, nothing to wait for
+    }
+    if (paramRefresh_){
+        paramRefresh_->countdown = kParamRefreshTicks;
+        return;
+    }
+    paramRefresh_ = new ParamRefreshTimer { this, kParamRefreshTicks };
+    window_->registerTimer(kParamRefreshInterval, &ParamRefreshTimer::fire,
+                           paramRefresh_);
+}
+
+void CLAPPlugin::finishParamRefresh(ParamRefreshTimer *timer){
+    if (window_){
+        window_->unregisterTimer(timer);
+    }
+    paramRefresh_ = nullptr;
+    delete timer;
 }
 
 } // vst
