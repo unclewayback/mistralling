@@ -914,6 +914,26 @@ void t_vsteditor::parameterAutomated(int index, float value){
     post_event(e);
 }
 
+// note start/end notifications (CLAP only) may come from the message thread
+// (note on) or the audio thread (NOTE_END from the plugin)
+void t_vsteditor::noteStarted(int noteId, int channel, int key){
+    t_event e(t_event::NoteOn);
+    e.note.noteId = noteId;
+    e.note.channel = channel;
+    e.note.key = key;
+
+    post_event(e);
+}
+
+void t_vsteditor::noteEnded(int noteId, int channel, int key){
+    t_event e(t_event::NoteEnd);
+    e.note.noteId = noteId;
+    e.note.channel = channel;
+    e.note.key = key;
+
+    post_event(e);
+}
+
 void t_vsteditor::updateDisplay() {
     t_event e(t_event::Display);
 
@@ -1059,6 +1079,24 @@ void t_vsteditor::tick(t_vsteditor *x){
             SETFLOAT(&msg[1], (unsigned char)e.midi.data[1]);
             SETFLOAT(&msg[2], (unsigned char)e.midi.data[2]);
             outlet_anything(outlet, gensym("midi"), 3, msg);
+            break;
+        }
+        case t_event::NoteOn:
+        {
+            t_atom msg[3];
+            SETFLOAT(&msg[0], e.note.noteId);
+            SETFLOAT(&msg[1], e.note.channel);
+            SETFLOAT(&msg[2], e.note.key);
+            outlet_anything(outlet, gensym("note_on"), 3, msg);
+            break;
+        }
+        case t_event::NoteEnd:
+        {
+            t_atom msg[3];
+            SETFLOAT(&msg[0], e.note.noteId);
+            SETFLOAT(&msg[1], e.note.channel);
+            SETFLOAT(&msg[2], e.note.key);
+            outlet_anything(outlet, gensym("note_end"), 3, msg);
             break;
         }
         case t_event::Sysex:

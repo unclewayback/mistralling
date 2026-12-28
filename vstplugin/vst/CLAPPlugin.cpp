@@ -390,8 +390,14 @@ bool CLAPPlugin::OutputEvents::tryPushEvent(const clap_event_header_t *event){
         break;
     }
     case CLAP_EVENT_NOTE_END:
-        // Phase 2: forward to the info outlet
-        return true;
+    {
+        auto note = (const clap_event_note_t *)event;
+        out.type = OutputEvent::NoteEnd;
+        out.noteId = note->note_id;
+        out.channel = note->channel;
+        out.key = note->key;
+        break;
+    }
     default:
         LOG_DEBUG("CLAPPlugin: ignoring output event type " << event->type);
         return true;
@@ -854,6 +860,24 @@ void CLAPPlugin::collectInputEvents(int numSamples){
             e.paramMod.key = event.key;
             e.paramMod.amount = event.value;
             break;
+        case InputEvent::NoteOn:
+            e.header.size = sizeof(clap_event_note_t);
+            e.header.type = CLAP_EVENT_NOTE_ON;
+            e.note.port_index = event.portIndex;
+            e.note.note_id = event.noteId;
+            e.note.channel = event.channel;
+            e.note.key = event.key;
+            e.note.velocity = event.value;
+            break;
+        case InputEvent::NoteOff:
+            e.header.size = sizeof(clap_event_note_t);
+            e.header.type = CLAP_EVENT_NOTE_OFF;
+            e.note.port_index = event.portIndex;
+            e.note.note_id = event.noteId;
+            e.note.channel = event.channel;
+            e.note.key = event.key;
+            e.note.velocity = event.value;
+            break;
         case InputEvent::NoteExpression:
             e.header.size = sizeof(clap_event_note_expression_t);
             e.header.type = CLAP_EVENT_NOTE_EXPRESSION;
@@ -902,6 +926,9 @@ void CLAPPlugin::dispatchOutputEvent(const OutputEvent& event) const {
         }
         break;
     }
+    case OutputEvent::NoteEnd:
+        listener_->noteEnded(event.noteId, event.channel, event.key);
+        break;
     }
 }
 
@@ -1006,6 +1033,53 @@ double CLAPPlugin::getTransportPosition() const {
 }
 
 void CLAPPlugin::sendMidiEvent(const MidiEvent& event){
+    uint8_t status = event.data[0] & 0xf0;
+    int channel = event.data[0] & 0x0f;
+    if (status == 0x90 && event.data[2] > 0){
+        // note on: use a host-assigned note id (instead of raw MIDI) so the
+        // note can be reliably addressed in note_mod/note_expr and the plugin
+        // can report NOTE_END for it
+        int32_t noteId = nextNoteId_++;
+        activeNotes_[(channel << 8) | event.data[1]].push_back(noteId);
+        if (listener_){
+            listener_->noteStarted(noteId, channel, event.data[1]);
+        }
+        InputEvent e;
+        e.type = InputEvent::NoteOn;
+        e.offset = event.delta;
+        e.noteId = noteId;
+        e.portIndex = 0;
+        e.channel = channel;
+        e.key = event.data[1];
+        e.value = event.data[2] * (1.0 / 127.0); // velocity
+        eventQueue_.push(e);
+        return;
+    }
+    if (status == 0x80 || (status == 0x90 && event.data[2] == 0)){
+        // note off: match the most recent note on
+        int32_t noteId = -1;
+        auto it = activeNotes_.find((channel << 8) | event.data[1]);
+        if (it != activeNotes_.end()){
+            noteId = it->second.back();
+            it->second.pop_back();
+            if (it->second.empty()){
+                activeNotes_.erase(it);
+            }
+        } else {
+            LOG_DEBUG("CLAPPlugin: note off without matching note on");
+        }
+        InputEvent e;
+        e.type = InputEvent::NoteOff;
+        e.offset = event.delta;
+        e.noteId = noteId;
+        e.portIndex = 0;
+        e.channel = channel;
+        e.key = event.data[1];
+        e.value = event.data[2] * (1.0 / 127.0); // release velocity
+        eventQueue_.push(e);
+        return;
+    }
+    // everything else: raw MIDI
     InputEvent e;
     e.type = InputEvent::Midi;
     e.offset = event.delta;

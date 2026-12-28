@@ -132,6 +132,11 @@ class IPluginListener {
     virtual void midiEvent(const MidiEvent& event) = 0;
     virtual void sysexEvent(const SysexEvent& event) = 0;
     virtual void pluginCrashed() = 0;
+    // CLAP only: a note with a host-assigned id was started
+    // (so the user can address it in note_mod/note_expr)
+    virtual void noteStarted(int noteId, int channel, int key) {}
+    // CLAP only: the plugin finished a note (CLAP_EVENT_NOTE_END)
+    virtual void noteEnded(int noteId, int channel, int key) {}
 };
 
 enum class ProcessPrecision {

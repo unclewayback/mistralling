@@ -153,7 +153,9 @@ class CLAPPlugin final : public IPlugin {
             Sysex,
             ParamValue,
             ParamMod,
-            NoteExpression
+            NoteExpression,
+            NoteOn,
+            NoteOff
         };
         Type type;
         int32_t offset; // sample offset within the block
@@ -174,12 +176,16 @@ class CLAPPlugin final : public IPlugin {
         enum Type {
             Midi,
             Sysex,
-            ParamValue
+            ParamValue,
+            NoteEnd
         };
         Type type = Midi;
         MidiEvent midi;
         uint32_t paramId = 0;
         double value = 0;
+        int32_t noteId = -1; // NOTE_END
+        int16_t channel = -1;
+        int16_t key = -1;
         const char *sysexData = nullptr; // points into outSysexBuffer_!
         int32_t sysexSize = 0;
     };
@@ -302,6 +308,12 @@ class CLAPPlugin final : public IPlugin {
     // pending plugin->host requests, served by pumpPluginEvents()
     mutable std::atomic<bool> mainThreadCallbackPending_{false};
     mutable std::atomic<bool> paramsFlushPending_{false};
+
+    // host-assigned note ids (CLAP note on/off events). Only accessed on the
+    // message thread (where sendMidiEvent() is called).
+    int32_t nextNoteId_ = 0;
+    // (channel << 8 | key) -> stack of active note ids (most recent last)
+    std::unordered_map<int32_t, std::vector<int32_t>> activeNotes_;
     // must be called on a non-audio thread!
     void pumpPluginEvents() const;
     void doFlushParams() const;
