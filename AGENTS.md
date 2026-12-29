@@ -64,3 +64,11 @@ Do **not** try to implement cross-platform support, X11 GUIs, or subprocess sand
    - Ensure `Surge XT.clap` is installed and discoverable.
    - Test loading via a minimal Pure Data patch (`pd -nogui` or GUI) sending `[open "Surge XT.clap"(`, `[midi 144 60 100(`, and `[note_mod -1 0 60 1 0.5(`.
    - Check that non-CLAP builds or stubbed backends compile cleanly with zero warnings on new virtual methods.
+
+---
+
+## 6. A note on note_mod behaviour
+
+note_mod amounts are passed through unmodified. JUCE-based CLAP plugins (Surge XT, most of the ecosystem) interpret them as normalized deltas (±1 = the parameter's full range, clamped at min/max); strictly spec-compliant plugins interpret them as plain-value deltas. Handle the difference in the Pure data patch, not the host — use [param_range <index>( (returns plain min/max) to scale amounts for spec-literal plugins. note_expr values are absolute with spec-fixed units (see clap/events.h).
+
+Be aware that a JUCE-based plugin will typically return `[param_range <id> 0 1]` because that is what the plugin declares, whereas a spec-literal plugin should return the min/max values in units.
