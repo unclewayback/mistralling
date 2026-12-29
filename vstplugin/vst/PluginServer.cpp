@@ -440,6 +440,33 @@ void PluginHandle::sysexEvent(const SysexEvent& event) {
     }
 }
 
+// NB: we reuse the noteMod payload for the note events
+void PluginHandle::noteStarted(int noteId, int channel, int key) {
+    if (UIThread::isCurrentThread()){
+        // ignore for now
+    } else {
+        Command cmd(Command::NoteOnReceived);
+        cmd.noteMod.noteId = noteId;
+        cmd.noteMod.channel = channel;
+        cmd.noteMod.key = key;
+
+        events_.push_back(cmd);
+    }
+}
+
+void PluginHandle::noteEnded(int noteId, int channel, int key) {
+    if (UIThread::isCurrentThread()){
+        // ignore for now
+    } else {
+        Command cmd(Command::NoteEndReceived);
+        cmd.noteMod.noteId = noteId;
+        cmd.noteMod.channel = channel;
+        cmd.noteMod.key = key;
+
+        events_.push_back(cmd);
+    }
+}
+
 void PluginHandle::updateBuffer(){
     int total = 0;
     for (int i = 0; i < numInputs_; ++i){
@@ -644,6 +671,20 @@ void PluginHandle::dispatchCommands(ShmChannel& channel){
                 plugin_->sendSysexEvent(sysex);
             }
             break;
+        case Command::SendNoteMod:
+            plugin_->setNoteModulation(cmd->noteMod.noteId,
+                                       cmd->noteMod.channel,
+                                       cmd->noteMod.key,
+                                       cmd->noteMod.paramIndex,
+                                       cmd->noteMod.value);
+            break;
+        case Command::SendNoteExpr:
+            plugin_->sendNoteExpression(cmd->noteMod.noteId,
+                                        cmd->noteMod.channel,
+                                        cmd->noteMod.key,
+                                        cmd->noteMod.paramIndex,
+                                        cmd->noteMod.value);
+            break;
         default:
             LOG_ERROR("PluginHandle (" << id_ << "): unknown RT command " << cmd->type);
             break;
@@ -671,6 +712,10 @@ void PluginHandle::sendEvents(ShmChannel& channel){
             addReply(channel, &event, sizeof(ShmCommand));
             break;
         case Command::MidiReceived:
+            addReply(channel, &event, sizeof(ShmCommand));
+            break;
+        case Command::NoteOnReceived:
+        case Command::NoteEndReceived:
             addReply(channel, &event, sizeof(ShmCommand));
             break;
         case Command::SysexReceived:

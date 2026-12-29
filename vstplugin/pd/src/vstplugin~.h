@@ -248,6 +248,8 @@ public:
     void pluginCrashed() override;
     void midiEvent(const MidiEvent& event) override;
     void sysexEvent(const SysexEvent& event) override;
+    void noteStarted(int noteId, int channel, int key) override;
+    void noteEnded(int noteId, int channel, int key) override;
 private:
     // helper functions
     void send_mess(t_symbol *sel, int argc = 0, t_atom *argv = 0){
@@ -266,7 +268,9 @@ private:
             Sysex,
             Latency,
             Crash,
-            Display
+            Display,
+            NoteOn,
+            NoteEnd
         };
         t_event() : type(Unknown) {}
         t_event(t_type _type) : type(_type){}
@@ -278,6 +282,11 @@ private:
                 int index;
                 float value;
             }  param;
+            struct {
+                int noteId;
+                int channel;
+                int key;
+            } note;
             MidiEvent midi;
             SysexEvent sysex;
         };

@@ -335,6 +335,12 @@ void PluginClient::sendCommands(RTChannel& channel){
             channel.addCommand(shmCmd, cmdSize);
             break;
         }
+        case Command::SendNoteMod:
+        case Command::SendNoteExpr:
+            // must be handled explicitly: the noteMod member is larger
+            // than the generic 8 byte double used in the default case
+            channel.AddCommand(cmd, noteMod);
+            break;
         // All other commands are layout compatible with ShmCommand.
         // They all take max. 12 bytes and are rare enough that we
         // don't have to optimize for space
@@ -419,6 +425,20 @@ void PluginClient::dispatchReply(const ShmCommand& reply){
             sysex.data = reply.sysex.data;
 
             listener_->sysexEvent(sysex);
+        }
+        break;
+    case Command::NoteOnReceived:
+        if (listener_){
+            listener_->noteStarted(reply.noteMod.noteId,
+                                   reply.noteMod.channel,
+                                   reply.noteMod.key);
+        }
+        break;
+    case Command::NoteEndReceived:
+        if (listener_){
+            listener_->noteEnded(reply.noteMod.noteId,
+                                 reply.noteMod.channel,
+                                 reply.noteMod.key);
         }
         break;
     case Command::Error:
@@ -596,6 +616,22 @@ size_t PluginClient::getParameterString(int index, ParamStringBuffer& buffer) co
     memcpy(buffer.data(), &param[1], size);
     buffer[size] = 0;
     return size;
+}
+
+// the parameter range is static metadata, so we can serve it from the
+// (probed) plugin description - no IPC round trip needed
+bool PluginClient::getParameterRange(int index, double& minValue,
+                                     double& maxValue) const {
+    auto& desc = info();
+    if (index >= 0 && index < desc.numParameters()){
+        const auto& param = desc.parameters[index];
+        if (param.maxPlain > param.minPlain){
+            minValue = param.minPlain;
+            maxValue = param.maxPlain;
+            return true;
+        }
+    }
+    return false;
 }
 
 void PluginClient::setProgram(int index) {

@@ -81,6 +81,8 @@ class CLAPPlugin final : public IPlugin {
     bool setParameter(int index, std::string_view str, int sampleOffset = 0) override;
     float getParameter(int index) const override;
     size_t getParameterString(int index, ParamStringBuffer& buffer) const override;
+    bool getParameterRange(int index, double& minValue,
+                           double& maxValue) const override;
 
     // CLAP only: polyphonic modulation
     void setNoteModulation(int noteId, int channel, int key,
@@ -121,6 +123,26 @@ class CLAPPlugin final : public IPlugin {
     bool registerTimer(clap_id timerId, uint32_t periodMs);
     void unregisterTimer(clap_id timerId);
     void fireTimer(clap_id timerId);
+    // called by the host fd callbacks (clap_host_posix_fd_support_t);
+    // only CLAP_POSIX_FD_READ is supported (that's all our event loop polls)
+    bool registerPosixFd(int fd, uint32_t flags);
+    bool modifyPosixFd(int fd, uint32_t flags);
+    void unregisterPosixFd(int fd);
+    // called by the fd event handler when the fd becomes readable
+    void fireFdEvent(int fd);
+    // called by clap_host.request_callback / clap_host_params.request_flush;
+    // they only set pending flags, the actual work happens in
+    // pumpPluginEvents() on a non-audio thread
+    void onRequestCallback(){ mainThreadCallbackPending_ = true; }
+    void onParamsFlushRequest(){ paramsFlushPending_ = true; }
+
+    // refresh the parameter value cache from the plugin
+    // (called by clap_host_params.rescan)
+    void updateParamCache();
+    // schedule a few delayed cache refreshes on the UI event loop; JUCE based
+    // plug-ins (e.g. Surge XT) apply loaded state to their parameter objects
+    // asynchronously, so a synchronous refresh reads stale values
+    void scheduleParamRefresh();
  private:
     // union of all CLAP core events we send to the plugin
     union ClapEventData {
@@ -140,7 +162,9 @@ class CLAPPlugin final : public IPlugin {
             Sysex,
             ParamValue,
             ParamMod,
-            NoteExpression
+            NoteExpression,
+            NoteOn,
+            NoteOff
         };
         Type type;
         int32_t offset; // sample offset within the block
@@ -161,12 +185,16 @@ class CLAPPlugin final : public IPlugin {
         enum Type {
             Midi,
             Sysex,
-            ParamValue
+            ParamValue,
+            NoteEnd
         };
         Type type = Midi;
         MidiEvent midi;
         uint32_t paramId = 0;
         double value = 0;
+        int32_t noteId = -1; // NOTE_END
+        int16_t channel = -1;
+        int16_t key = -1;
         const char *sysexData = nullptr; // points into outSysexBuffer_!
         int32_t sysexSize = 0;
     };
@@ -180,6 +208,7 @@ class CLAPPlugin final : public IPlugin {
     void doDeactivate();
     void collectInputEvents(int numSamples);
     void handleOutputEvents();
+    void dispatchOutputEvent(const OutputEvent& event) const;
 
     const void *getExt(const char *id) const; // plugin extension helper
 
@@ -202,6 +231,8 @@ class CLAPPlugin final : public IPlugin {
     const clap_plugin_latency_t *latency_ = nullptr;
     const clap_plugin_gui_t *gui_ = nullptr;
     const clap_plugin_timer_support_t *timerSupport_ = nullptr;
+    const clap_plugin_posix_fd_support_t *fdSupport_ = nullptr;
+    const clap_plugin_state_t *state_ = nullptr;
 
     // state
     bool active_ = false;
@@ -215,7 +246,12 @@ class CLAPPlugin final : public IPlugin {
     // parameters
     std::vector<clap_id> paramIds_; // index -> param id
     std::unordered_map<clap_id, int> paramIndexMap_; // param id -> index
+    std::unordered_map<clap_id, std::pair<double, double>> paramRange_; // param id -> plain value range
     std::unique_ptr<std::atomic<float>[]> paramCache_;
+    // Pd works with normalized (0..1) parameter values, while CLAP parameter
+    // values are plain values in [min_value, max_value].
+    double normToPlain(int index, double value) const;
+    double plainToNorm(int index, double value) const;
 
     // audio buffers (preallocated)
     std::vector<clap_audio_buffer_t> audioInputs_;
@@ -261,6 +297,7 @@ class CLAPPlugin final : public IPlugin {
     // editor
     bool editorOpen_ = false;
     bool guiCreated_ = false;
+    bool guiFloating_ = false; // plug-in manages its own window (fallback)
     IWindow::ptr window_;
 
     // active plugin timers: timer id -> token
@@ -274,6 +311,59 @@ class CLAPPlugin final : public IPlugin {
         }
     };
     std::unordered_map<clap_id, TimerToken *> timerTokens_;
+    // active plugin event fds: fd -> token
+    struct FdToken {
+        CLAPPlugin *plugin;
+        int fd;
+        static void fire(int fd, void *user){
+            auto token = static_cast<FdToken *>(user);
+            token->plugin->fireFdEvent(token->fd);
+        }
+    };
+    std::unordered_map<int, FdToken *> fdTokens_;
+
+    // one-shot delayed parameter cache refresh (see scheduleParamRefresh())
+    struct ParamRefreshTimer {
+        CLAPPlugin *plugin;
+        int countdown;
+        static void fire(void *user);
+    };
+    ParamRefreshTimer *paramRefresh_ = nullptr;
+    void finishParamRefresh(ParamRefreshTimer *timer);
+
+    // pending plugin->host requests, served by pumpPluginEvents()
+    mutable std::atomic<bool> mainThreadCallbackPending_{false};
+    mutable std::atomic<bool> paramsFlushPending_{false};
+
+    // host-assigned note ids (CLAP note on/off events). Only accessed on the
+    // message thread (where sendMidiEvent() is called).
+    int32_t nextNoteId_ = 0;
+    // (channel << 8 | key) -> stack of active note ids (most recent last)
+    std::unordered_map<int32_t, std::vector<int32_t>> activeNotes_;
+    // must be called on a non-audio thread!
+    void pumpPluginEvents() const;
+    void doFlushParams() const;
+
+    // output events collected by clap_plugin_params.flush() (non-RT thread);
+    // we can't reuse the process() event storage because it would race with
+    // the audio thread
+    struct FlushEvents {
+        CLAPPlugin& plugin;
+        clap_output_events_t list;
+        std::vector<OutputEvent> events;
+
+        explicit FlushEvents(CLAPPlugin& p)
+            : plugin(p)
+        {
+            list.ctx = this;
+            list.try_push = &tryPush;
+        }
+
+        static bool CLAP_ABI tryPush(const clap_output_events *l,
+                                     const clap_event_header_t *event);
+        bool tryFlushEvent(const clap_event_header_t *event);
+    };
+    FlushEvents *flushEvents_ = nullptr;
 };
 
 } // vst

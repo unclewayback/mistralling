@@ -84,6 +84,10 @@ class ThreadedPlugin final : public DeferredPlugin, public IPluginListener
 
     float getParameter(int index) const override;
     size_t getParameterString(int index, ParamStringBuffer& buffer) const override;
+    bool getParameterRange(int index, double& minValue,
+                           double& maxValue) const override {
+        return plugin_->getParameterRange(index, minValue, maxValue);
+    }
 
     void setProgram(int index) override;
     int getProgram() const override;
@@ -136,6 +140,8 @@ class ThreadedPlugin final : public DeferredPlugin, public IPluginListener
     void pluginCrashed() override;
     void midiEvent(const MidiEvent& event) override;
     void sysexEvent(const SysexEvent& event) override;
+    void noteStarted(int noteId, int channel, int key) override;
+    void noteEnded(int noteId, int channel, int key) override;
 private:
     void updateBuffer();
     template<typename T>

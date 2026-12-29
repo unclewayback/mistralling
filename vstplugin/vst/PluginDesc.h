@@ -103,6 +103,10 @@ public:
         std::string label;
         uint32_t id = 0;
         bool automatable = true;
+        // plain value range (e.g. CLAP); maxPlain > minPlain means the range
+        // is known (see IPlugin::getParameterRange)
+        double minPlain = 0;
+        double maxPlain = 0;
     };
     std::vector<Param> parameters;
 

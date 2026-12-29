@@ -132,6 +132,11 @@ class IPluginListener {
     virtual void midiEvent(const MidiEvent& event) = 0;
     virtual void sysexEvent(const SysexEvent& event) = 0;
     virtual void pluginCrashed() = 0;
+    // CLAP only: a note with a host-assigned id was started
+    // (so the user can address it in note_mod/note_expr)
+    virtual void noteStarted(int noteId, int channel, int key) {}
+    // CLAP only: the plugin finished a note (CLAP_EVENT_NOTE_END)
+    virtual void noteEnded(int noteId, int channel, int key) {}
 };
 
 enum class ProcessPrecision {
@@ -234,6 +239,10 @@ class IPlugin {
     virtual bool setParameter(int index, std::string_view str, int sampleOffset = 0) = 0;
     virtual float getParameter(int index) const = 0;
     virtual size_t getParameterString(int index, ParamStringBuffer& buffer) const = 0;
+    // get the parameter's plain value range (CLAP only). returns false if
+    // the range is unknown (e.g. VST2, where values are normalized by design)
+    virtual bool getParameterRange(int index, double& minValue,
+                                   double& maxValue) const { return false; }
 
     virtual void setProgram(int index) = 0;
     virtual void setProgramName(std::string_view name) = 0;
@@ -432,6 +441,12 @@ class IWindow {
     // host timer support (CLAP); cb is called with obj on the UI thread
     virtual void registerTimer(int ms, void (*cb)(void *), void *obj) {}
     virtual void unregisterTimer(void *obj) {}
+
+    // host fd support (CLAP); cb is called with (fd, obj) on the UI thread
+    // whenever the fd becomes readable
+    virtual void registerEventHandler(int fd, void (*cb)(int fd, void *),
+                                      void *obj) {}
+    virtual void unregisterEventHandler(void *obj) {}
 };
 
 namespace UIThread {

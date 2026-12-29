@@ -914,6 +914,26 @@ void t_vsteditor::parameterAutomated(int index, float value){
     post_event(e);
 }
 
+// note start/end notifications (CLAP only) may come from the message thread
+// (note on) or the audio thread (NOTE_END from the plugin)
+void t_vsteditor::noteStarted(int noteId, int channel, int key){
+    t_event e(t_event::NoteOn);
+    e.note.noteId = noteId;
+    e.note.channel = channel;
+    e.note.key = key;
+
+    post_event(e);
+}
+
+void t_vsteditor::noteEnded(int noteId, int channel, int key){
+    t_event e(t_event::NoteEnd);
+    e.note.noteId = noteId;
+    e.note.channel = channel;
+    e.note.key = key;
+
+    post_event(e);
+}
+
 void t_vsteditor::updateDisplay() {
     t_event e(t_event::Display);
 
@@ -1059,6 +1079,26 @@ void t_vsteditor::tick(t_vsteditor *x){
             SETFLOAT(&msg[1], (unsigned char)e.midi.data[1]);
             SETFLOAT(&msg[2], (unsigned char)e.midi.data[2]);
             outlet_anything(outlet, gensym("midi"), 3, msg);
+            break;
+        }
+        case t_event::NoteOn:
+        {
+            t_atom msg[3];
+            SETFLOAT(&msg[0], e.note.noteId);
+            SETFLOAT(&msg[1], e.note.channel);
+            SETFLOAT(&msg[2], e.note.key);
+            outlet_anything(outlet, gensym("note_on"), 3, msg);
+            break;
+        }
+        case t_event::NoteEnd:
+            // CLAP_EVENT_NOTE_END: the plugin has finished (released or killed)
+            // the note; typically happens shortly after the matching note-off
+        {
+            t_atom msg[3];
+            SETFLOAT(&msg[0], e.note.noteId);
+            SETFLOAT(&msg[1], e.note.channel);
+            SETFLOAT(&msg[2], e.note.key);
+            outlet_anything(outlet, gensym("note_end"), 3, msg);
             break;
         }
         case t_event::Sysex:
@@ -2295,6 +2335,28 @@ static void vstplugin_param_info(t_vstplugin *x, t_floatarg f){
     auto& info = x->x_plugin->info();
     if (index >= 0 && index < info.numParameters()){
         vstplugin_param_doinfo(info, index, x->x_messout);
+    } else {
+        pd_error(x, "%s: parameter index %d out of range!", classname(x), index);
+    }
+}
+
+// get parameter range (plain values, e.g. CLAP)
+static void vstplugin_param_range(t_vstplugin *x, t_floatarg f){
+    if (!x->check_plugin()) return;
+    int index = f;
+    auto& info = x->x_plugin->info();
+    if (index >= 0 && index < info.numParameters()){
+        double minValue = 0, maxValue = 0;
+        if (x->x_plugin->getParameterRange(index, minValue, maxValue)){
+            t_atom msg[3];
+            SETFLOAT(&msg[0], index);
+            SETFLOAT(&msg[1], minValue);
+            SETFLOAT(&msg[2], maxValue);
+            outlet_anything(x->x_messout, gensym("param_range"), 3, msg);
+        } else {
+            pd_error(x, "%s: parameter range not available for parameter %d!",
+                     classname(x), index);
+        }
     } else {
         pd_error(x, "%s: parameter index %d out of range!", classname(x), index);
     }
@@ -4240,6 +4302,7 @@ EXPORT void vstplugin_tilde_setup(void) {
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_set, gensym("param_set"), A_GIMME, A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_get, gensym("param_get"), A_GIMME, A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_info, gensym("param_info"), A_FLOAT, A_NULL);
+    class_addmethod(vstplugin_class, (t_method)vstplugin_param_range, gensym("param_range"), A_FLOAT, A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_count, gensym("param_count"), A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_list, gensym("param_list"), A_DEFSYM, A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_dump, gensym("param_dump"), A_NULL);

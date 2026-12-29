@@ -69,6 +69,30 @@ class DeferredPlugin : public IPlugin {
         pushCommand(command);
     }
 
+    void setNoteModulation(int noteId, int channel, int key,
+                           int paramIndex, float offset) override {
+        Command command(Command::SendNoteMod);
+        auto& note = command.noteMod;
+        note.noteId = noteId;
+        note.channel = channel;
+        note.key = key;
+        note.paramIndex = paramIndex;
+        note.value = offset;
+        pushCommand(command);
+    }
+
+    void sendNoteExpression(int noteId, int channel, int key,
+                            int expressionId, double value) override {
+        Command command(Command::SendNoteExpr);
+        auto& note = command.noteMod;
+        note.noteId = noteId;
+        note.channel = channel;
+        note.key = key;
+        note.paramIndex = expressionId;
+        note.value = value;
+        pushCommand(command);
+    }
+
     void sendSysexEvent(const SysexEvent& event) override {
         // copy data (LATER improve)
         auto data = new char[event.size];

@@ -1,5 +1,6 @@
 #include "CLAPPlugin.h"
 
+#include "FileUtils.h"
 #include "Log.h"
 #include "MiscUtils.h"
 #include "Sync.h"
@@ -16,6 +17,10 @@ namespace vst {
 namespace {
 
 // host callbacks
+
+// delayed parameter cache refresh after state loads
+static constexpr int kParamRefreshInterval = 50; // ms
+static constexpr int kParamRefreshTicks = 4; // total window: 200 ms
 
 void CLAP_ABI hostLog(const struct clap_host *host, clap_log_severity severity,
                       const char *msg){
@@ -99,6 +104,62 @@ bool CLAP_ABI hostUnregisterTimer(const struct clap_host *host, clap_id timerId)
     return true;
 }
 
+bool CLAP_ABI hostRegisterFd(const struct clap_host *host, int fd,
+                             clap_posix_fd_flags_t flags){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    return plugin->registerPosixFd(fd, flags);
+}
+
+bool CLAP_ABI hostModifyFd(const struct clap_host *host, int fd,
+                           clap_posix_fd_flags_t flags){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    return plugin->modifyPosixFd(fd, flags);
+}
+
+bool CLAP_ABI hostUnregisterFd(const struct clap_host *host, int fd){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    plugin->unregisterPosixFd(fd);
+    return true;
+}
+
+void CLAP_ABI hostStateMarkDirty(const struct clap_host *host){
+    LOG_DEBUG("CLAPPlugin: plugin state is dirty");
+}
+
+void CLAP_ABI hostParamsRescan(const struct clap_host *host,
+                               clap_param_rescan_flags flags){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    if (flags & CLAP_PARAM_RESCAN_VALUES){
+        // refresh the cached parameter values (e.g. after a state load)
+        plugin->updateParamCache();
+        // JUCE based plug-ins apply the new values asynchronously, so
+        // schedule a few delayed refreshes as well
+        plugin->scheduleParamRefresh();
+    }
+    if (flags & CLAP_PARAM_RESCAN_INFO){
+        // parameter metadata changed (e.g. after a preset load). We
+        // deliberately keep the parameter list from plugin load time:
+        // re-enumerating could change parameter indices, which would
+        // break existing patches.
+        LOG_DEBUG("CLAPPlugin: ignoring parameter info rescan");
+    }
+    if (flags & ~(CLAP_PARAM_RESCAN_VALUES | CLAP_PARAM_RESCAN_TEXT
+                  | CLAP_PARAM_RESCAN_INFO)){
+        LOG_WARNING("CLAPPlugin: unsupported parameter rescan flags: "
+                    << flags);
+    }
+}
+
+void CLAP_ABI hostParamsClear(const struct clap_host *host, clap_id paramId,
+                              clap_param_clear_flags flags){
+    LOG_DEBUG("CLAPPlugin: clear parameter " << paramId << " (flags: " << flags << ")");
+}
+
+void CLAP_ABI hostParamsRequestFlush(const struct clap_host *host){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    plugin->onParamsFlushRequest();
+}
+
 const void *CLAP_ABI hostGetExtension(const struct clap_host *host, const char *id){
     if (!strcmp(id, CLAP_EXT_LOG)){
         static const clap_host_log_t log = { hostLog };
@@ -121,6 +182,28 @@ const void *CLAP_ABI hostGetExtension(const struct clap_host *host, const char *
         };
         return &timer;
     }
+    if (!strcmp(id, CLAP_EXT_POSIX_FD_SUPPORT)){
+        static const clap_host_posix_fd_support_t fd = {
+            &hostRegisterFd,
+            &hostModifyFd,
+            &hostUnregisterFd
+        };
+        return &fd;
+    }
+    if (!strcmp(id, CLAP_EXT_STATE)){
+        static const clap_host_state_t state = {
+            &hostStateMarkDirty
+        };
+        return &state;
+    }
+    if (!strcmp(id, CLAP_EXT_PARAMS)){
+        static const clap_host_params_t params = {
+            &hostParamsRescan,
+            &hostParamsClear,
+            &hostParamsRequestFlush
+        };
+        return &params;
+    }
     return nullptr;
 }
 
@@ -133,7 +216,8 @@ void CLAP_ABI hostRequestProcess(const struct clap_host *host){
 }
 
 void CLAP_ABI hostRequestCallback(const struct clap_host *host){
-    LOG_DEBUG("CLAPPlugin: plugin requested main thread callback");
+    auto plugin = (CLAPPlugin *)host->host_data;
+    plugin->onRequestCallback();
 }
 
 } // anonymous namespace
@@ -340,8 +424,14 @@ bool CLAPPlugin::OutputEvents::tryPushEvent(const clap_event_header_t *event){
         break;
     }
     case CLAP_EVENT_NOTE_END:
-        // Phase 2: forward to the info outlet
-        return true;
+    {
+        auto note = (const clap_event_note_t *)event;
+        out.type = OutputEvent::NoteEnd;
+        out.noteId = note->note_id;
+        out.channel = note->channel;
+        out.key = note->key;
+        break;
+    }
     default:
         LOG_DEBUG("CLAPPlugin: ignoring output event type " << event->type);
         return true;
@@ -350,7 +440,65 @@ bool CLAPPlugin::OutputEvents::tryPushEvent(const clap_event_header_t *event){
     return true;
 }
 
-/*///////////////////// CLAPPlugin /////////////////////*/
+/*///////////////////// CLAPPlugin::FlushEvents /////////////////////*/
+
+// empty input event list passed to clap_plugin_params.flush()
+
+uint32_t CLAP_ABI emptyInputEventsSize(const struct clap_input_events *){
+    return 0;
+}
+
+const clap_event_header_t *CLAP_ABI emptyInputEventsGet(
+    const struct clap_input_events *, uint32_t){
+    return nullptr;
+}
+
+const clap_input_events_t& emptyInputEvents(){
+    static const clap_input_events_t list = {
+        nullptr, &emptyInputEventsSize, &emptyInputEventsGet
+    };
+    return list;
+}
+
+bool CLAPPlugin::FlushEvents::tryPush(const clap_output_events *l,
+                                      const clap_event_header_t *event){
+    auto self = (FlushEvents *)l->ctx;
+    return self->tryFlushEvent(event);
+}
+
+bool CLAPPlugin::FlushEvents::tryFlushEvent(const clap_event_header_t *event){
+    OutputEvent out;
+    switch (event->type){
+    case CLAP_EVENT_PARAM_VALUE:
+    {
+        auto param = (const clap_event_param_value_t *)event;
+        out.type = OutputEvent::ParamValue;
+        out.paramId = param->param_id;
+        out.value = param->value;
+        break;
+    }
+    case CLAP_EVENT_MIDI:
+    {
+        auto midi = (const clap_event_midi_t *)event;
+        out.type = OutputEvent::Midi;
+        out.midi = MidiEvent(midi->data[0], midi->data[1], midi->data[2],
+                             midi->header.time);
+        break;
+    }
+    default:
+        LOG_DEBUG("CLAPPlugin: ignoring output event type " << event->type
+                  << " during flush");
+        return true;
+    }
+    try {
+        events.push_back(out);
+    } catch (const std::exception&){
+        return false;
+    }
+    return true;
+}
+
+/*///////////////////// CLAPPlugin ////////////////////*/
 
 CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
                        IFactory::const_ptr f, PluginDesc::const_ptr desc,
@@ -402,6 +550,7 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
     params_ = (const clap_plugin_params_t *)getExt(CLAP_EXT_PARAMS);
     latency_ = (const clap_plugin_latency_t *)getExt(CLAP_EXT_LATENCY);
     gui_ = (const clap_plugin_gui_t *)getExt(CLAP_EXT_GUI);
+    state_ = (const clap_plugin_state_t *)getExt(CLAP_EXT_STATE);
 
     // fill info
     if (newInfo){
@@ -486,6 +635,11 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
                     param.label = paramInfo.module; // LATER: combine module + name
                     param.id = paramInfo.id;
                     param.automatable = !(paramInfo.flags & CLAP_PARAM_IS_READONLY);
+                    // remember the plain value range for (de)normalization
+                    paramRange_[param.id] = { paramInfo.min_value,
+                                              paramInfo.max_value };
+                    param.minPlain = paramInfo.min_value;
+                    param.maxPlain = paramInfo.max_value;
                     newInfo->addParameter(std::move(param));
                 } else {
                     LOG_ERROR("CLAPPlugin: couldn't get parameter info!");
@@ -501,12 +655,22 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
         paramCache_.reset(new std::atomic<float>[numParams]{}); // !
         paramIds_.reserve(numParams);
         for (int i = 0; i < numParams; ++i){
-            auto id = info().parameters[i].id;
+            auto& param = info().parameters[i];
+            auto id = param.id;
             paramIds_.push_back(id);
             paramIndexMap_[id] = i;
+            // plain value range from the (probed) plugin description; this
+            // is the only source when we didn't enumerate the parameters
+            // ourselves (i.e. the description came from the probe cache).
+            // NB: 0/0 means the range is unknown (stale cache entry)
+            if (param.maxPlain > param.minPlain){
+                paramRange_[id] = { param.minPlain, param.maxPlain };
+            }
             double value = 0;
             if (params_ && params_->get_value(plugin_, id, &value)){
-                paramCache_[i].store(value, std::memory_order_relaxed);
+                // CLAP reports plain values - store normalized
+                paramCache_[i].store(plainToNorm(i, value),
+                                     std::memory_order_relaxed);
             }
         }
     }
@@ -528,6 +692,7 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
     outSysexBuffer_.resize(8192);
     inputEventsList_ = new InputEvents(*this);
     outputEventsList_ = new OutputEvents(*this);
+    flushEvents_ = new FlushEvents(*this);
 
     // setup transport event
     memset(&transportEvent_, 0, sizeof(transportEvent_));
@@ -547,6 +712,21 @@ CLAPPlugin::~CLAPPlugin(){
         delete it.second;
     }
     timerTokens_.clear();
+    // and plugin fds
+    for (auto& it : fdTokens_){
+        if (window_){
+            window_->unregisterEventHandler(it.second);
+        }
+        delete it.second;
+    }
+    fdTokens_.clear();
+    if (paramRefresh_){
+        if (window_){
+            window_->unregisterTimer(paramRefresh_);
+        }
+        delete paramRefresh_;
+        paramRefresh_ = nullptr;
+    }
     // close the editor first, while the plugin is still alive!
     window_ = nullptr;
     closeEditor();
@@ -558,6 +738,7 @@ CLAPPlugin::~CLAPPlugin(){
     }
     delete inputEventsList_;
     delete outputEventsList_;
+    delete flushEvents_;
     LOG_DEBUG("CLAPPlugin: deinitialized");
 }
 
@@ -715,6 +896,7 @@ void CLAPPlugin::collectInputEvents(int numSamples){
             break;
         }
         case InputEvent::ParamValue:
+        {
             e.header.size = sizeof(clap_event_param_value_t);
             e.header.type = CLAP_EVENT_PARAM_VALUE;
             e.paramValue.param_id = event.paramId;
@@ -723,8 +905,11 @@ void CLAPPlugin::collectInputEvents(int numSamples){
             e.paramValue.port_index = event.portIndex;
             e.paramValue.channel = event.channel;
             e.paramValue.key = event.key;
-            e.paramValue.value = event.value;
+            // event.value is normalized (from Pd); CLAP wants a plain value
+            e.paramValue.value = normToPlain(paramIndexMap_[event.paramId],
+                                             event.value);
             break;
+        }
         case InputEvent::ParamMod:
             e.header.size = sizeof(clap_event_param_mod_t);
             e.header.type = CLAP_EVENT_PARAM_MOD;
@@ -735,6 +920,24 @@ void CLAPPlugin::collectInputEvents(int numSamples){
             e.paramMod.channel = event.channel;
             e.paramMod.key = event.key;
             e.paramMod.amount = event.value;
+            break;
+        case InputEvent::NoteOn:
+            e.header.size = sizeof(clap_event_note_t);
+            e.header.type = CLAP_EVENT_NOTE_ON;
+            e.note.port_index = event.portIndex;
+            e.note.note_id = event.noteId;
+            e.note.channel = event.channel;
+            e.note.key = event.key;
+            e.note.velocity = event.value;
+            break;
+        case InputEvent::NoteOff:
+            e.header.size = sizeof(clap_event_note_t);
+            e.header.type = CLAP_EVENT_NOTE_OFF;
+            e.note.port_index = event.portIndex;
+            e.note.note_id = event.noteId;
+            e.note.channel = event.channel;
+            e.note.key = event.key;
+            e.note.velocity = event.value;
             break;
         case InputEvent::NoteExpression:
             e.header.size = sizeof(clap_event_note_expression_t);
@@ -762,27 +965,38 @@ void CLAPPlugin::collectInputEvents(int numSamples){
               });
 }
 
-void CLAPPlugin::handleOutputEvents(){
-    if (listener_){
-        for (int i = 0; i < numOutputEvents_; ++i){
-            auto& event = outputEvents_[i];
-            switch (event.type){
-            case OutputEvent::Midi:
-                listener_->midiEvent(event.midi);
-                break;
-            case OutputEvent::Sysex:
-                listener_->sysexEvent(SysexEvent(event.sysexData, event.sysexSize));
-                break;
-            case OutputEvent::ParamValue:
-            {
-                auto it = paramIndexMap_.find(event.paramId);
-                if (it != paramIndexMap_.end()){
-                    listener_->parameterAutomated(it->second, event.value);
-                }
-                break;
-            }
-            }
+void CLAPPlugin::dispatchOutputEvent(const OutputEvent& event) const {
+    if (!listener_) return;
+    switch (event.type){
+    case OutputEvent::Midi:
+        listener_->midiEvent(event.midi);
+        break;
+    case OutputEvent::Sysex:
+        listener_->sysexEvent(SysexEvent(event.sysexData, event.sysexSize));
+        break;
+    case OutputEvent::ParamValue:
+    {
+        auto it = paramIndexMap_.find(event.paramId);
+        if (it != paramIndexMap_.end()){
+            // the plugin changed the parameter itself (e.g. from its
+            // own GUI) - keep the cache in sync so param_get() is up
+            // to date. CLAP reports plain values - normalize them.
+            double value = plainToNorm(it->second, event.value);
+            paramCache_[it->second].store(value,
+                                          std::memory_order_relaxed);
+            listener_->parameterAutomated(it->second, value);
         }
+        break;
+    }
+    case OutputEvent::NoteEnd:
+        listener_->noteEnded(event.noteId, event.channel, event.key);
+        break;
+    }
+}
+
+void CLAPPlugin::handleOutputEvents(){
+    for (int i = 0; i < numOutputEvents_; ++i){
+        dispatchOutputEvent(outputEvents_[i]);
     }
     numOutputEvents_ = 0;
     outSysexBufferSize_ = 0;
@@ -881,6 +1095,53 @@ double CLAPPlugin::getTransportPosition() const {
 }
 
 void CLAPPlugin::sendMidiEvent(const MidiEvent& event){
+    uint8_t status = event.data[0] & 0xf0;
+    int channel = event.data[0] & 0x0f;
+    if (status == 0x90 && event.data[2] > 0){
+        // note on: use a host-assigned note id (instead of raw MIDI) so the
+        // note can be reliably addressed in note_mod/note_expr and the plugin
+        // can report NOTE_END for it
+        int32_t noteId = nextNoteId_++;
+        activeNotes_[(channel << 8) | event.data[1]].push_back(noteId);
+        if (listener_){
+            listener_->noteStarted(noteId, channel, event.data[1]);
+        }
+        InputEvent e;
+        e.type = InputEvent::NoteOn;
+        e.offset = event.delta;
+        e.noteId = noteId;
+        e.portIndex = 0;
+        e.channel = channel;
+        e.key = event.data[1];
+        e.value = event.data[2] * (1.0 / 127.0); // velocity
+        eventQueue_.push(e);
+        return;
+    }
+    if (status == 0x80 || (status == 0x90 && event.data[2] == 0)){
+        // note off: match the most recent note on
+        int32_t noteId = -1;
+        auto it = activeNotes_.find((channel << 8) | event.data[1]);
+        if (it != activeNotes_.end()){
+            noteId = it->second.back();
+            it->second.pop_back();
+            if (it->second.empty()){
+                activeNotes_.erase(it);
+            }
+        } else {
+            LOG_DEBUG("CLAPPlugin: note off without matching note on");
+        }
+        InputEvent e;
+        e.type = InputEvent::NoteOff;
+        e.offset = event.delta;
+        e.noteId = noteId;
+        e.portIndex = 0;
+        e.channel = channel;
+        e.key = event.data[1];
+        e.value = event.data[2] * (1.0 / 127.0); // release velocity
+        eventQueue_.push(e);
+        return;
+    }
+    // everything else: raw MIDI
     InputEvent e;
     e.type = InputEvent::Midi;
     e.offset = event.delta;
@@ -897,6 +1158,36 @@ void CLAPPlugin::sendSysexEvent(const SysexEvent& event){
     e.sysexData = data;
     e.sysexSize = event.size;
     eventQueue_.push(e);
+}
+
+// Pd normalized (0..1) <-> CLAP plain value conversion. If we don't know a
+// parameter's range (e.g. no params extension), assume [0, 1] (identity).
+double CLAPPlugin::normToPlain(int index, double value) const {
+    if (index >= 0 && index < (int)paramIds_.size()){
+        auto it = paramRange_.find(paramIds_[index]);
+        if (it != paramRange_.end()){
+            double min = it->second.first;
+            double max = it->second.second;
+            if (max > min){
+                return min + value * (max - min);
+            }
+        }
+    }
+    return value;
+}
+
+double CLAPPlugin::plainToNorm(int index, double value) const {
+    if (index >= 0 && index < (int)paramIds_.size()){
+        auto it = paramRange_.find(paramIds_[index]);
+        if (it != paramRange_.end()){
+            double min = it->second.first;
+            double max = it->second.second;
+            if (max > min){
+                return (value - min) / (max - min);
+            }
+        }
+    }
+    return value;
 }
 
 void CLAPPlugin::setParameter(int index, float value, int sampleOffset){
@@ -921,7 +1212,8 @@ bool CLAPPlugin::setParameter(int index, std::string_view str, int sampleOffset)
         std::string buffer(str); // text_to_value expects a null terminated string
         if (params_ && params_->text_to_value(plugin_, paramIds_[index],
                                               buffer.c_str(), &value)){
-            setParameter(index, value, sampleOffset);
+            // text_to_value returns a plain value - normalize it
+            setParameter(index, plainToNorm(index, value), sampleOffset);
             return true;
         }
     }
@@ -929,15 +1221,34 @@ bool CLAPPlugin::setParameter(int index, std::string_view str, int sampleOffset)
 }
 
 float CLAPPlugin::getParameter(int index) const {
+    // serve pending plugin requests first (main-thread callbacks + parameter
+    // flushes), so the value we return is up to date. All callers are on the
+    // Pd message thread, which is exactly where this work has to happen.
+    pumpPluginEvents();
     if (index >= 0 && index < (int)paramIds_.size()){
         return paramCache_[index].load(std::memory_order_relaxed);
     }
     return 0;
 }
 
+bool CLAPPlugin::getParameterRange(int index, double& minValue,
+                                   double& maxValue) const {
+    if (index >= 0 && index < (int)paramIds_.size()){
+        auto it = paramRange_.find(paramIds_[index]);
+        if (it != paramRange_.end()){
+            minValue = it->second.first;
+            maxValue = it->second.second;
+            return true;
+        }
+    }
+    return false;
+}
+
 size_t CLAPPlugin::getParameterString(int index, ParamStringBuffer& buffer) const {
     if (index >= 0 && index < (int)paramIds_.size()){
-        double value = paramCache_[index].load(std::memory_order_relaxed);
+        // paramCache_ holds normalized values; value_to_text wants plain
+        double value = normToPlain(index,
+                paramCache_[index].load(std::memory_order_relaxed));
         if (params_ && params_->value_to_text(plugin_, paramIds_[index], value,
                                               buffer.data(), buffer.size())){
             return strlen(buffer.data());
@@ -1004,54 +1315,148 @@ std::string CLAPPlugin::getProgramNameIndexed(int index) const {
     return "";
 }
 
-#define CLAP_STATE_ERROR "CLAP state serialization not supported in this prototype"
+/*///////////////////// clap_plugin_state /////////////////////*/
+
+// CLAP streams are pull/push based and may transfer fewer bytes than
+// requested, so we wrap our memory buffers accordingly.
+
+struct StateReadStream {
+    const char *data;
+    size_t size;
+    size_t pos = 0;
+};
+
+int64_t CLAP_ABI stateReadStream(const struct clap_istream *stream,
+                                 void *buffer, uint64_t size){
+    auto ctx = (StateReadStream *)stream->ctx;
+    uint64_t available = ctx->size - ctx->pos;
+    uint64_t bytes = std::min<uint64_t>(size, available);
+    memcpy(buffer, ctx->data + ctx->pos, bytes);
+    ctx->pos += bytes;
+    return (int64_t)bytes; // 0 indicates end of file
+}
+
+int64_t CLAP_ABI stateWriteStream(const struct clap_ostream *stream,
+                                  const void *buffer, uint64_t size){
+    auto out = (std::string *)stream->ctx;
+    try {
+        out->append((const char *)buffer, size);
+    } catch (const std::exception& e){
+        LOG_ERROR("CLAPPlugin: couldn't write state: " << e.what());
+        return -1;
+    }
+    return (int64_t)size;
+}
+
+void CLAPPlugin::updateParamCache(){
+    if (params_){
+        for (size_t i = 0; i < paramIds_.size(); ++i){
+            double value = 0;
+            if (params_->get_value(plugin_, paramIds_[i], &value)){
+                // CLAP reports plain values - store normalized
+                paramCache_[i].store(plainToNorm(i, value),
+                                     std::memory_order_relaxed);
+            }
+        }
+    }
+}
+
+#define CLAP_STATE_ERROR "CLAP plugin does not support state serialization"
 
 void CLAPPlugin::readProgramFile(const std::string& path){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    File file(path, File::READ);
+    if (!file.is_open()){
+        throw Error("couldn't open file " + path);
+    }
+    IPlugin::readProgramData(file.readAll());
 }
 
 void CLAPPlugin::readProgramData(const char *data, size_t size){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    if (!state_ || !state_->load){
+        throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    }
+    StateReadStream ctx { data, size };
+    clap_istream_t stream;
+    stream.ctx = &ctx;
+    stream.read = &stateReadStream;
+    if (!state_->load(plugin_, &stream)){
+        throw Error(Error::PluginError, "couldn't restore CLAP plugin state");
+    }
+    LOG_DEBUG("CLAPPlugin: restored plugin state");
+    // the plugin may have changed parameter values (and notified us via
+    // clap_host_params.rescan(CLAP_PARAM_RESCAN_VALUES)), but refresh the
+    // cache anyway, just to be sure
+    updateParamCache();
+    // JUCE based plug-ins apply the loaded state to their parameter objects
+    // asynchronously on the UI event loop, so refresh the cache a few more
+    // times with a delay to catch up
+    scheduleParamRefresh();
+    // serve any pending plugin requests right away
+    pumpPluginEvents();
 }
 
 void CLAPPlugin::writeProgramFile(const std::string& path){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    std::string buffer;
+    writeProgramData(buffer);
+    File file(path, File::WRITE);
+    if (!file.is_open()){
+        throw Error("couldn't create file " + path);
+    }
+    file.write(buffer.data(), buffer.size());
 }
 
 void CLAPPlugin::writeProgramData(std::string& buffer){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    if (!state_ || !state_->save){
+        throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    }
+    buffer.clear();
+    clap_ostream_t stream;
+    stream.ctx = &buffer;
+    stream.write = &stateWriteStream;
+    if (!state_->save(plugin_, &stream)){
+        throw Error(Error::PluginError, "couldn't save CLAP plugin state");
+    }
+    LOG_DEBUG("CLAPPlugin: saved plugin state (" << buffer.size() << " bytes)");
 }
 
+// CLAP has no bank concept, so bank methods simply alias the program methods.
+
 void CLAPPlugin::readBankFile(const std::string& path){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    readProgramFile(path);
 }
 
 void CLAPPlugin::readBankData(const char *data, size_t size){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    readProgramData(data, size);
 }
 
 void CLAPPlugin::writeBankFile(const std::string& path){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    writeProgramFile(path);
 }
 
 void CLAPPlugin::writeBankData(std::string& buffer){
-    throw Error(Error::PluginError, CLAP_STATE_ERROR);
+    writeProgramData(buffer);
 }
 
 #undef CLAP_STATE_ERROR
 
 bool CLAPPlugin::checkEditor() const {
-    // Phase 2: embedded X11 windows only, no floating windows (yet)
-    return gui_ && gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false);
+    // we support embedded X11 windows (preferred) and floating windows as a
+    // fallback for plug-ins which can't be embedded
+    return gui_ && (gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false)
+                    || gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, true));
 }
 
 bool CLAPPlugin::checkEditorResizable(){
-    if (!gui_ || !gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false)){
+    if (!gui_){
+        return false;
+    }
+    bool embedded = gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false);
+    if (!embedded && !gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, true)){
         return false;
     }
     // can_resize() is only guaranteed to work with an existing GUI,
     // so we briefly create and destroy it.
-    if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, false)){
+    if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, !embedded)){
         return false;
     }
     bool result = gui_->can_resize(plugin_);
@@ -1063,8 +1468,14 @@ bool CLAPPlugin::createGuiLazy(){
     if (guiCreated_){
         return true;
     }
-    if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, false)){
-        return false;
+    // prefer embedding; fall back to a floating (plug-in managed) window
+    // for plug-ins which can't be embedded
+    guiFloating_ = !gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false)
+        || !gui_->create(plugin_, CLAP_WINDOW_API_X11, false);
+    if (guiFloating_){
+        if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, true)){
+            return false;
+        }
     }
     guiCreated_ = true;
     return true;
@@ -1082,14 +1493,19 @@ void CLAPPlugin::openEditor(void *window){
         LOG_ERROR("CLAPPlugin: couldn't create GUI");
         return;
     }
-    clap_window_t parent;
-    parent.api = CLAP_WINDOW_API_X11;
-    parent.x11 = (clap_xwnd)(uintptr_t)window;
-    if (!gui_->set_parent(plugin_, &parent)){
-        LOG_ERROR("CLAPPlugin: couldn't embed GUI into parent window");
-        gui_->destroy(plugin_);
-        guiCreated_ = false;
-        return;
+    if (guiFloating_){
+        // the plug-in manages its own top level window; we just show it
+        LOG_DEBUG("CLAPPlugin: showing floating GUI");
+    } else {
+        clap_window_t parent;
+        parent.api = CLAP_WINDOW_API_X11;
+        parent.x11 = (clap_xwnd)(uintptr_t)window;
+        if (!gui_->set_parent(plugin_, &parent)){
+            LOG_ERROR("CLAPPlugin: couldn't embed GUI into parent window");
+            gui_->destroy(plugin_);
+            guiCreated_ = false;
+            return;
+        }
     }
     if (!gui_->show(plugin_)){
         LOG_ERROR("CLAPPlugin: couldn't show GUI");
@@ -1187,6 +1603,134 @@ void CLAPPlugin::unregisterTimer(clap_id timerId){
 void CLAPPlugin::fireTimer(clap_id timerId){
     if (timerSupport_){
         timerSupport_->on_timer(plugin_, timerId);
+    }
+}
+
+/*///////////////////// posix fd support (clap_host_posix_fd_support_t) /////*/
+
+bool CLAPPlugin::registerPosixFd(int fd, uint32_t flags){
+    if (!window_){
+        return false;
+    }
+    // our event loop polls for readability and reports POLLIN; write/error
+    // notifications are not supported
+    if (!(flags & CLAP_POSIX_FD_READ)){
+        LOG_WARNING("CLAPPlugin: fd " << fd
+                    << ": only CLAP_POSIX_FD_READ is supported!");
+        return false;
+    }
+    if (!fdSupport_){
+        fdSupport_ = (const clap_plugin_posix_fd_support_t *)
+            getExt(CLAP_EXT_POSIX_FD_SUPPORT);
+        if (!fdSupport_){
+            return false;
+        }
+    }
+    if (fdTokens_.count(fd)){
+        return true; // already registered
+    }
+    auto token = new FdToken { this, fd };
+    fdTokens_[fd] = token;
+    window_->registerEventHandler(fd, &FdToken::fire, token);
+    LOG_DEBUG("CLAPPlugin: registered fd " << fd);
+    return true;
+}
+
+bool CLAPPlugin::modifyPosixFd(int fd, uint32_t flags){
+    // we always poll for readability; just verify the plugin doesn't try to
+    // remove the read notification
+    if (!(flags & CLAP_POSIX_FD_READ)){
+        LOG_WARNING("CLAPPlugin: modify_fd without CLAP_POSIX_FD_READ "
+                    "not supported (fd " << fd << ")");
+        return false;
+    }
+    return true;
+}
+
+void CLAPPlugin::unregisterPosixFd(int fd){
+    auto it = fdTokens_.find(fd);
+    if (it != fdTokens_.end()){
+        if (window_){
+            window_->unregisterEventHandler(it->second);
+        }
+        delete it->second;
+        fdTokens_.erase(it);
+        LOG_DEBUG("CLAPPlugin: unregistered fd " << fd);
+    }
+}
+
+void CLAPPlugin::fireFdEvent(int fd){
+    if (fdSupport_){
+        fdSupport_->on_fd(plugin_, fd, CLAP_POSIX_FD_READ);
+    }
+}
+
+/*///////////////////// delayed param cache refresh /////////////////////*/
+
+void CLAPPlugin::ParamRefreshTimer::fire(void *user){
+    auto timer = static_cast<ParamRefreshTimer *>(user);
+    // serve pending plugin requests first (e.g. parameter flushes queued by
+    // the plugin while the loaded patch was applied on the audio thread)
+    timer->plugin->pumpPluginEvents();
+    // NB: we run on the UI event loop, just like the plugin's own timers.
+    // This is where JUCE based plug-ins finally apply their loaded state to
+    // the parameter objects, so reading the values here is safe(ish) and,
+    // more importantly, actually yields the new values.
+    timer->plugin->updateParamCache();
+    if (--timer->countdown <= 0){
+        timer->plugin->finishParamRefresh(timer);
+    }
+}
+
+void CLAPPlugin::scheduleParamRefresh(){
+    if (!window_){
+        return; // headless: no UI event pump, nothing to wait for
+    }
+    if (paramRefresh_){
+        paramRefresh_->countdown = kParamRefreshTicks;
+        return;
+    }
+    paramRefresh_ = new ParamRefreshTimer { this, kParamRefreshTicks };
+    window_->registerTimer(kParamRefreshInterval, &ParamRefreshTimer::fire,
+                           paramRefresh_);
+}
+
+void CLAPPlugin::finishParamRefresh(ParamRefreshTimer *timer){
+    if (window_){
+        window_->unregisterTimer(timer);
+    }
+    paramRefresh_ = nullptr;
+    delete timer;
+}
+
+/*///////////////////// plugin -> host request handling /////////////////////*/
+
+// Serve pending plugin requests (clap_host.request_callback and
+// clap_host_params.request_flush). JUCE based plug-ins (e.g. Surge XT) use
+// clap-helpers, which queue work on request_callback, and direct-process
+// plug-ins deliver their parameter changes via params.flush() instead of
+// process() - both would silently never happen if we ignored the requests.
+void CLAPPlugin::pumpPluginEvents() const {
+    // NB: must be called on a non-audio thread! All current call sites
+    // (Pd message thread via getParameter(), UI event loop via timers) are.
+    if (mainThreadCallbackPending_.exchange(false)){
+        if (plugin_){
+            plugin_->on_main_thread(plugin_);
+        }
+    }
+    if (paramsFlushPending_.exchange(false)){
+        doFlushParams();
+    }
+}
+
+void CLAPPlugin::doFlushParams() const {
+    if (!params_ || !params_->flush){
+        return;
+    }
+    flushEvents_->events.clear();
+    params_->flush(plugin_, &emptyInputEvents(), &flushEvents_->list);
+    for (auto& event : flushEvents_->events){
+        dispatchOutputEvent(event);
     }
 }
 
