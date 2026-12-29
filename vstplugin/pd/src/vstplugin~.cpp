@@ -1091,12 +1091,14 @@ void t_vsteditor::tick(t_vsteditor *x){
             break;
         }
         case t_event::NoteEnd:
+            // CLAP_EVENT_NOTE_END: the plugin has finished (released or killed)
+            // the note; typically happens shortly after the matching note-off
         {
             t_atom msg[3];
             SETFLOAT(&msg[0], e.note.noteId);
             SETFLOAT(&msg[1], e.note.channel);
             SETFLOAT(&msg[2], e.note.key);
-            outlet_anything(outlet, gensym("note_end"), 3, msg);
+            outlet_anything(outlet, gensym("note_off"), 3, msg);
             break;
         }
         case t_event::Sysex:
