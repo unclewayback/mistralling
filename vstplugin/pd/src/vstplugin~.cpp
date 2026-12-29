@@ -1098,7 +1098,7 @@ void t_vsteditor::tick(t_vsteditor *x){
             SETFLOAT(&msg[0], e.note.noteId);
             SETFLOAT(&msg[1], e.note.channel);
             SETFLOAT(&msg[2], e.note.key);
-            outlet_anything(outlet, gensym("note_off"), 3, msg);
+            outlet_anything(outlet, gensym("note_end"), 3, msg);
             break;
         }
         case t_event::Sysex:
