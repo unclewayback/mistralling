@@ -239,6 +239,10 @@ class IPlugin {
     virtual bool setParameter(int index, std::string_view str, int sampleOffset = 0) = 0;
     virtual float getParameter(int index) const = 0;
     virtual size_t getParameterString(int index, ParamStringBuffer& buffer) const = 0;
+    // get the parameter's plain value range (CLAP only). returns false if
+    // the range is unknown (e.g. VST2, where values are normalized by design)
+    virtual bool getParameterRange(int index, double& minValue,
+                                   double& maxValue) const { return false; }
 
     virtual void setProgram(int index) = 0;
     virtual void setProgramName(std::string_view name) = 0;

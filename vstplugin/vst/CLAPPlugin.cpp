@@ -638,6 +638,8 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
                     // remember the plain value range for (de)normalization
                     paramRange_[param.id] = { paramInfo.min_value,
                                               paramInfo.max_value };
+                    param.minPlain = paramInfo.min_value;
+                    param.maxPlain = paramInfo.max_value;
                     newInfo->addParameter(std::move(param));
                 } else {
                     LOG_ERROR("CLAPPlugin: couldn't get parameter info!");
@@ -1219,6 +1221,19 @@ float CLAPPlugin::getParameter(int index) const {
         return paramCache_[index].load(std::memory_order_relaxed);
     }
     return 0;
+}
+
+bool CLAPPlugin::getParameterRange(int index, double& minValue,
+                                   double& maxValue) const {
+    if (index >= 0 && index < (int)paramIds_.size()){
+        auto it = paramRange_.find(paramIds_[index]);
+        if (it != paramRange_.end()){
+            minValue = it->second.first;
+            maxValue = it->second.second;
+            return true;
+        }
+    }
+    return false;
 }
 
 size_t CLAPPlugin::getParameterString(int index, ParamStringBuffer& buffer) const {

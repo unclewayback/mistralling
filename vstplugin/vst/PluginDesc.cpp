@@ -7,6 +7,8 @@
 #include "Sync.h"
 
 #include <algorithm>
+#include <iomanip>
+#include <limits>
 #include <sstream>
 #include <cstring>
 
@@ -488,7 +490,9 @@ void PluginDesc::serialize(std::ostream& file) const {
         file << bashString(param.name) << ","
              << bashString(param.label) << ","
              << toHex(param.id) << ","
-             << toHex(flags) << "\n";
+             << toHex(flags) << ","
+             << std::setprecision(std::numeric_limits<double>::max_digits10)
+             << param.minPlain << "," << param.maxPlain << "\n";
     }
     // programs
     file << "[programs]\n";
@@ -644,6 +648,15 @@ void PluginDesc::deserialize(std::istream& file, int versionMajor,
                         param.automatable = flags & 1;
                     } catch (...) {
                         throw Error("bad parameter flags '" + args[3] + "'");
+                    }
+                }
+                if (args.size() >= 6){
+                    try {
+                        param.minPlain = std::stod(args[4]);
+                        param.maxPlain = std::stod(args[5]);
+                    } catch (...) {
+                        throw Error("bad parameter range '" + args[4] + ","
+                                    + args[5] + "'");
                     }
                 }
                 addParameter(std::move(param));

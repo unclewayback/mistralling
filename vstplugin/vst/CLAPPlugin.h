@@ -81,6 +81,8 @@ class CLAPPlugin final : public IPlugin {
     bool setParameter(int index, std::string_view str, int sampleOffset = 0) override;
     float getParameter(int index) const override;
     size_t getParameterString(int index, ParamStringBuffer& buffer) const override;
+    bool getParameterRange(int index, double& minValue,
+                           double& maxValue) const override;
 
     // CLAP only: polyphonic modulation
     void setNoteModulation(int noteId, int channel, int key,

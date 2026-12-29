@@ -2340,6 +2340,28 @@ static void vstplugin_param_info(t_vstplugin *x, t_floatarg f){
     }
 }
 
+// get parameter range (plain values, e.g. CLAP)
+static void vstplugin_param_range(t_vstplugin *x, t_floatarg f){
+    if (!x->check_plugin()) return;
+    int index = f;
+    auto& info = x->x_plugin->info();
+    if (index >= 0 && index < info.numParameters()){
+        double minValue = 0, maxValue = 0;
+        if (x->x_plugin->getParameterRange(index, minValue, maxValue)){
+            t_atom msg[3];
+            SETFLOAT(&msg[0], index);
+            SETFLOAT(&msg[1], minValue);
+            SETFLOAT(&msg[2], maxValue);
+            outlet_anything(x->x_messout, gensym("param_range"), 3, msg);
+        } else {
+            pd_error(x, "%s: parameter range not available for parameter %d!",
+                     classname(x), index);
+        }
+    } else {
+        pd_error(x, "%s: parameter index %d out of range!", classname(x), index);
+    }
+}
+
 // number of parameters
 static void vstplugin_param_count(t_vstplugin *x){
     if (!x->check_plugin()) return;
@@ -4280,6 +4302,7 @@ EXPORT void vstplugin_tilde_setup(void) {
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_set, gensym("param_set"), A_GIMME, A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_get, gensym("param_get"), A_GIMME, A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_info, gensym("param_info"), A_FLOAT, A_NULL);
+    class_addmethod(vstplugin_class, (t_method)vstplugin_param_range, gensym("param_range"), A_FLOAT, A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_count, gensym("param_count"), A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_list, gensym("param_list"), A_DEFSYM, A_NULL);
     class_addmethod(vstplugin_class, (t_method)vstplugin_param_dump, gensym("param_dump"), A_NULL);

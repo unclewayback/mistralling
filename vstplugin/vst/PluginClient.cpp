@@ -618,6 +618,22 @@ size_t PluginClient::getParameterString(int index, ParamStringBuffer& buffer) co
     return size;
 }
 
+// the parameter range is static metadata, so we can serve it from the
+// (probed) plugin description - no IPC round trip needed
+bool PluginClient::getParameterRange(int index, double& minValue,
+                                     double& maxValue) const {
+    auto& desc = info();
+    if (index >= 0 && index < desc.numParameters()){
+        const auto& param = desc.parameters[index];
+        if (param.maxPlain > param.minPlain){
+            minValue = param.minPlain;
+            maxValue = param.maxPlain;
+            return true;
+        }
+    }
+    return false;
+}
+
 void PluginClient::setProgram(int index) {
     // let's cache immediately
 #if 1
