@@ -655,9 +655,17 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
         paramCache_.reset(new std::atomic<float>[numParams]{}); // !
         paramIds_.reserve(numParams);
         for (int i = 0; i < numParams; ++i){
-            auto id = info().parameters[i].id;
+            auto& param = info().parameters[i];
+            auto id = param.id;
             paramIds_.push_back(id);
             paramIndexMap_[id] = i;
+            // plain value range from the (probed) plugin description; this
+            // is the only source when we didn't enumerate the parameters
+            // ourselves (i.e. the description came from the probe cache).
+            // NB: 0/0 means the range is unknown (stale cache entry)
+            if (param.maxPlain > param.minPlain){
+                paramRange_[id] = { param.minPlain, param.maxPlain };
+            }
             double value = 0;
             if (params_ && params_->get_value(plugin_, id, &value)){
                 // CLAP reports plain values - store normalized
