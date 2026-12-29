@@ -290,6 +290,20 @@ void ThreadedPlugin::dispatchCommands() {
             plugin_->sendSysexEvent(command.sysex);
             delete[] command.sysex.data; // !
             break;
+        case Command::SendNoteMod:
+            plugin_->setNoteModulation(command.noteMod.noteId,
+                                       command.noteMod.channel,
+                                       command.noteMod.key,
+                                       command.noteMod.paramIndex,
+                                       command.noteMod.value);
+            break;
+        case Command::SendNoteExpr:
+            plugin_->sendNoteExpression(command.noteMod.noteId,
+                                        command.noteMod.channel,
+                                        command.noteMod.key,
+                                        command.noteMod.paramIndex,
+                                        command.noteMod.value);
+            break;
         case Command::SetProgram:
             plugin_->setProgram(command.i);
             break;

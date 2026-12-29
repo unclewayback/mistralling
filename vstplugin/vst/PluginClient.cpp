@@ -335,6 +335,12 @@ void PluginClient::sendCommands(RTChannel& channel){
             channel.addCommand(shmCmd, cmdSize);
             break;
         }
+        case Command::SendNoteMod:
+        case Command::SendNoteExpr:
+            // must be handled explicitly: the noteMod member is larger
+            // than the generic 8 byte double used in the default case
+            channel.AddCommand(cmd, noteMod);
+            break;
         // All other commands are layout compatible with ShmCommand.
         // They all take max. 12 bytes and are rare enough that we
         // don't have to optimize for space

@@ -644,6 +644,20 @@ void PluginHandle::dispatchCommands(ShmChannel& channel){
                 plugin_->sendSysexEvent(sysex);
             }
             break;
+        case Command::SendNoteMod:
+            plugin_->setNoteModulation(cmd->noteMod.noteId,
+                                       cmd->noteMod.channel,
+                                       cmd->noteMod.key,
+                                       cmd->noteMod.paramIndex,
+                                       cmd->noteMod.value);
+            break;
+        case Command::SendNoteExpr:
+            plugin_->sendNoteExpression(cmd->noteMod.noteId,
+                                        cmd->noteMod.channel,
+                                        cmd->noteMod.key,
+                                        cmd->noteMod.paramIndex,
+                                        cmd->noteMod.value);
+            break;
         default:
             LOG_ERROR("PluginHandle (" << id_ << "): unknown RT command " << cmd->type);
             break;

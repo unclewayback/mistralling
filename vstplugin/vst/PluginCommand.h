@@ -27,6 +27,8 @@ struct Command {
         SetTransportPosition,
         SendMidi,
         SendSysex,
+        SendNoteMod, // CLAP only
+        SendNoteExpr, // CLAP only
         SetProgram,
         SetProgramName,
         // NRT commands
@@ -125,6 +127,15 @@ struct Command {
         // midi
         MidiEvent midi;
         SysexEvent sysex;
+        // note modulation / expression (CLAP only)
+        // NB: keep layout compatible with ShmCommand::noteMod!
+        struct {
+            int32_t noteId;
+            int16_t channel;
+            int16_t key;
+            int32_t paramIndex; // param index (mod) or expression id (expr)
+            double value; // offset (mod) or value (expr)
+        } noteMod;
     };
 };
 
@@ -192,6 +203,15 @@ struct ShmCommand {
             int32_t size;
             char data[1];
         } sysex;
+        // note modulation / expression (CLAP only)
+        // NB: keep layout compatible with Command::noteMod!
+        struct {
+            int32_t noteId;
+            int16_t channel;
+            int16_t key;
+            int32_t paramIndex; // param index (mod) or expression id (expr)
+            double value; // offset (mod) or value (expr)
+        } noteMod;
         // time signature
         struct {
             int32_t num;
