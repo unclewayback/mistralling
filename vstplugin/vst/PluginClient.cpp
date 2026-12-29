@@ -427,6 +427,20 @@ void PluginClient::dispatchReply(const ShmCommand& reply){
             listener_->sysexEvent(sysex);
         }
         break;
+    case Command::NoteOnReceived:
+        if (listener_){
+            listener_->noteStarted(reply.noteMod.noteId,
+                                   reply.noteMod.channel,
+                                   reply.noteMod.key);
+        }
+        break;
+    case Command::NoteEndReceived:
+        if (listener_){
+            listener_->noteEnded(reply.noteMod.noteId,
+                                 reply.noteMod.channel,
+                                 reply.noteMod.key);
+        }
+        break;
     case Command::Error:
         reply.throwError();
         break;

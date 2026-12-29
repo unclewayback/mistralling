@@ -65,6 +65,8 @@ struct Command {
         UpdateDisplay,
         MidiReceived,
         SysexReceived,
+        NoteOnReceived, // CLAP only
+        NoteEndReceived, // CLAP only
         // for plugin bridge
         Error, // 49
         Process,

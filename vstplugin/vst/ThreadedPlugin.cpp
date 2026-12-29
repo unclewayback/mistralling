@@ -430,6 +430,16 @@ void ThreadedPlugin::sendEvents(){
                 listener_->sysexEvent(event.sysex);
                 delete[] event.sysex.data; // delete data!
                 break;
+            case Command::NoteOnReceived:
+                listener_->noteStarted(event.noteMod.noteId,
+                                       event.noteMod.channel,
+                                       event.noteMod.key);
+                break;
+            case Command::NoteEndReceived:
+                listener_->noteEnded(event.noteMod.noteId,
+                                     event.noteMod.channel,
+                                     event.noteMod.key);
+                break;
             default:
                 break;
             }
@@ -653,6 +663,39 @@ void ThreadedPlugin::sysexEvent(const SysexEvent& event) {
         // UI or NRT thread
         if (listener_){
             listener_->sysexEvent(event);
+        }
+    }
+}
+
+// NB: we reuse the noteMod payload for the note events
+void ThreadedPlugin::noteStarted(int noteId, int channel, int key) {
+    if (isCurrentThreadDSP()) {
+        Command e(Command::NoteOnReceived);
+        e.noteMod.noteId = noteId;
+        e.noteMod.channel = channel;
+        e.noteMod.key = key;
+
+        pushEvent(e);
+    } else {
+        // UI or NRT thread
+        if (listener_){
+            listener_->noteStarted(noteId, channel, key);
+        }
+    }
+}
+
+void ThreadedPlugin::noteEnded(int noteId, int channel, int key) {
+    if (isCurrentThreadDSP()) {
+        Command e(Command::NoteEndReceived);
+        e.noteMod.noteId = noteId;
+        e.noteMod.channel = channel;
+        e.noteMod.key = key;
+
+        pushEvent(e);
+    } else {
+        // UI or NRT thread
+        if (listener_){
+            listener_->noteEnded(noteId, channel, key);
         }
     }
 }
