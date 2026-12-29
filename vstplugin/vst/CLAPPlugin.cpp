@@ -136,9 +136,17 @@ void CLAP_ABI hostParamsRescan(const struct clap_host *host,
         // schedule a few delayed refreshes as well
         plugin->scheduleParamRefresh();
     }
-    if (flags & ~(CLAP_PARAM_RESCAN_VALUES | CLAP_PARAM_RESCAN_TEXT)){
-        LOG_WARNING("CLAPPlugin: parameter list rescan not supported, "
-                    "ignoring!");
+    if (flags & CLAP_PARAM_RESCAN_INFO){
+        // parameter metadata changed (e.g. after a preset load). We
+        // deliberately keep the parameter list from plugin load time:
+        // re-enumerating could change parameter indices, which would
+        // break existing patches.
+        LOG_DEBUG("CLAPPlugin: ignoring parameter info rescan");
+    }
+    if (flags & ~(CLAP_PARAM_RESCAN_VALUES | CLAP_PARAM_RESCAN_TEXT
+                  | CLAP_PARAM_RESCAN_INFO)){
+        LOG_WARNING("CLAPPlugin: unsupported parameter rescan flags: "
+                    << flags);
     }
 }
 
