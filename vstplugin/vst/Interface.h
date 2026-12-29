@@ -437,6 +437,12 @@ class IWindow {
     // host timer support (CLAP); cb is called with obj on the UI thread
     virtual void registerTimer(int ms, void (*cb)(void *), void *obj) {}
     virtual void unregisterTimer(void *obj) {}
+
+    // host fd support (CLAP); cb is called with (fd, obj) on the UI thread
+    // whenever the fd becomes readable
+    virtual void registerEventHandler(int fd, void (*cb)(int fd, void *),
+                                      void *obj) {}
+    virtual void unregisterEventHandler(void *obj) {}
 };
 
 namespace UIThread {

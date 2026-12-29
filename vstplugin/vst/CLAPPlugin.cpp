@@ -104,6 +104,24 @@ bool CLAP_ABI hostUnregisterTimer(const struct clap_host *host, clap_id timerId)
     return true;
 }
 
+bool CLAP_ABI hostRegisterFd(const struct clap_host *host, int fd,
+                             clap_posix_fd_flags_t flags){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    return plugin->registerPosixFd(fd, flags);
+}
+
+bool CLAP_ABI hostModifyFd(const struct clap_host *host, int fd,
+                           clap_posix_fd_flags_t flags){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    return plugin->modifyPosixFd(fd, flags);
+}
+
+bool CLAP_ABI hostUnregisterFd(const struct clap_host *host, int fd){
+    auto plugin = (CLAPPlugin *)host->host_data;
+    plugin->unregisterPosixFd(fd);
+    return true;
+}
+
 void CLAP_ABI hostStateMarkDirty(const struct clap_host *host){
     LOG_DEBUG("CLAPPlugin: plugin state is dirty");
 }
@@ -155,6 +173,14 @@ const void *CLAP_ABI hostGetExtension(const struct clap_host *host, const char *
             &hostUnregisterTimer
         };
         return &timer;
+    }
+    if (!strcmp(id, CLAP_EXT_POSIX_FD_SUPPORT)){
+        static const clap_host_posix_fd_support_t fd = {
+            &hostRegisterFd,
+            &hostModifyFd,
+            &hostUnregisterFd
+        };
+        return &fd;
     }
     if (!strcmp(id, CLAP_EXT_STATE)){
         static const clap_host_state_t state = {
@@ -668,6 +694,14 @@ CLAPPlugin::~CLAPPlugin(){
         delete it.second;
     }
     timerTokens_.clear();
+    // and plugin fds
+    for (auto& it : fdTokens_){
+        if (window_){
+            window_->unregisterEventHandler(it.second);
+        }
+        delete it.second;
+    }
+    fdTokens_.clear();
     if (paramRefresh_){
         if (window_){
             window_->unregisterTimer(paramRefresh_);
@@ -1521,6 +1555,65 @@ void CLAPPlugin::unregisterTimer(clap_id timerId){
 void CLAPPlugin::fireTimer(clap_id timerId){
     if (timerSupport_){
         timerSupport_->on_timer(plugin_, timerId);
+    }
+}
+
+/*///////////////////// posix fd support (clap_host_posix_fd_support_t) /////*/
+
+bool CLAPPlugin::registerPosixFd(int fd, uint32_t flags){
+    if (!window_){
+        return false;
+    }
+    // our event loop polls for readability and reports POLLIN; write/error
+    // notifications are not supported
+    if (!(flags & CLAP_POSIX_FD_READ)){
+        LOG_WARNING("CLAPPlugin: fd " << fd
+                    << ": only CLAP_POSIX_FD_READ is supported!");
+        return false;
+    }
+    if (!fdSupport_){
+        fdSupport_ = (const clap_plugin_posix_fd_support_t *)
+            getExt(CLAP_EXT_POSIX_FD_SUPPORT);
+        if (!fdSupport_){
+            return false;
+        }
+    }
+    if (fdTokens_.count(fd)){
+        return true; // already registered
+    }
+    auto token = new FdToken { this, fd };
+    fdTokens_[fd] = token;
+    window_->registerEventHandler(fd, &FdToken::fire, token);
+    LOG_DEBUG("CLAPPlugin: registered fd " << fd);
+    return true;
+}
+
+bool CLAPPlugin::modifyPosixFd(int fd, uint32_t flags){
+    // we always poll for readability; just verify the plugin doesn't try to
+    // remove the read notification
+    if (!(flags & CLAP_POSIX_FD_READ)){
+        LOG_WARNING("CLAPPlugin: modify_fd without CLAP_POSIX_FD_READ "
+                    "not supported (fd " << fd << ")");
+        return false;
+    }
+    return true;
+}
+
+void CLAPPlugin::unregisterPosixFd(int fd){
+    auto it = fdTokens_.find(fd);
+    if (it != fdTokens_.end()){
+        if (window_){
+            window_->unregisterEventHandler(it->second);
+        }
+        delete it->second;
+        fdTokens_.erase(it);
+        LOG_DEBUG("CLAPPlugin: unregistered fd " << fd);
+    }
+}
+
+void CLAPPlugin::fireFdEvent(int fd){
+    if (fdSupport_){
+        fdSupport_->on_fd(plugin_, fd, CLAP_POSIX_FD_READ);
     }
 }
 

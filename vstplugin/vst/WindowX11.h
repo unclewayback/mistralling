@@ -130,6 +130,10 @@ class Window : public IWindow {
     void registerTimer(int ms, void (*cb)(void *), void *obj) override;
     void unregisterTimer(void *obj) override;
 
+    void registerEventHandler(int fd, void (*cb)(int fd, void *),
+                              void *obj) override;
+    void unregisterEventHandler(void *obj) override;
+
     void onClose();
     void onConfigure(int x, int y, int width, int height);
     void onUpdate();

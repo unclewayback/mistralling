@@ -747,6 +747,26 @@ void Window::unregisterTimer(void *obj){
     }, obj);
 }
 
+void Window::registerEventHandler(int fd, void (*cb)(int fd, void *),
+                                  void *obj){
+    struct FdReg {
+        int fd;
+        void (*cb)(int fd, void *obj);
+        void *obj;
+    };
+    EventLoop::instance().callSync([](void *user){
+        auto reg = static_cast<FdReg *>(user);
+        EventLoop::instance().registerEventHandler(reg->fd, reg->cb, reg->obj);
+        delete reg;
+    }, new FdReg { fd, cb, obj });
+}
+
+void Window::unregisterEventHandler(void *obj){
+    EventLoop::instance().callSync([](void *user){
+        EventLoop::instance().unregisterEventHandler(user);
+    }, obj);
+}
+
 void Window::onClose(){
     doClose();
 }

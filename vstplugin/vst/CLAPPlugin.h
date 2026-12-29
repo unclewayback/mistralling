@@ -121,6 +121,13 @@ class CLAPPlugin final : public IPlugin {
     bool registerTimer(clap_id timerId, uint32_t periodMs);
     void unregisterTimer(clap_id timerId);
     void fireTimer(clap_id timerId);
+    // called by the host fd callbacks (clap_host_posix_fd_support_t);
+    // only CLAP_POSIX_FD_READ is supported (that's all our event loop polls)
+    bool registerPosixFd(int fd, uint32_t flags);
+    bool modifyPosixFd(int fd, uint32_t flags);
+    void unregisterPosixFd(int fd);
+    // called by the fd event handler when the fd becomes readable
+    void fireFdEvent(int fd);
     // called by clap_host.request_callback / clap_host_params.request_flush;
     // they only set pending flags, the actual work happens in
     // pumpPluginEvents() on a non-audio thread
@@ -222,6 +229,7 @@ class CLAPPlugin final : public IPlugin {
     const clap_plugin_latency_t *latency_ = nullptr;
     const clap_plugin_gui_t *gui_ = nullptr;
     const clap_plugin_timer_support_t *timerSupport_ = nullptr;
+    const clap_plugin_posix_fd_support_t *fdSupport_ = nullptr;
     const clap_plugin_state_t *state_ = nullptr;
 
     // state
@@ -300,6 +308,16 @@ class CLAPPlugin final : public IPlugin {
         }
     };
     std::unordered_map<clap_id, TimerToken *> timerTokens_;
+    // active plugin event fds: fd -> token
+    struct FdToken {
+        CLAPPlugin *plugin;
+        int fd;
+        static void fire(int fd, void *user){
+            auto token = static_cast<FdToken *>(user);
+            token->plugin->fireFdEvent(token->fd);
+        }
+    };
+    std::unordered_map<int, FdToken *> fdTokens_;
 
     // one-shot delayed parameter cache refresh (see scheduleParamRefresh())
     struct ParamRefreshTimer {
