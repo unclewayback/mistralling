@@ -236,7 +236,12 @@ class CLAPPlugin final : public IPlugin {
     // parameters
     std::vector<clap_id> paramIds_; // index -> param id
     std::unordered_map<clap_id, int> paramIndexMap_; // param id -> index
+    std::unordered_map<clap_id, std::pair<double, double>> paramRange_; // param id -> plain value range
     std::unique_ptr<std::atomic<float>[]> paramCache_;
+    // Pd works with normalized (0..1) parameter values, while CLAP parameter
+    // values are plain values in [min_value, max_value].
+    double normToPlain(int index, double value) const;
+    double plainToNorm(int index, double value) const;
 
     // audio buffers (preallocated)
     std::vector<clap_audio_buffer_t> audioInputs_;

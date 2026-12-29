@@ -601,6 +601,9 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
                     param.label = paramInfo.module; // LATER: combine module + name
                     param.id = paramInfo.id;
                     param.automatable = !(paramInfo.flags & CLAP_PARAM_IS_READONLY);
+                    // remember the plain value range for (de)normalization
+                    paramRange_[param.id] = { paramInfo.min_value,
+                                              paramInfo.max_value };
                     newInfo->addParameter(std::move(param));
                 } else {
                     LOG_ERROR("CLAPPlugin: couldn't get parameter info!");
@@ -621,7 +624,9 @@ CLAPPlugin::CLAPPlugin(CLAPFactory& factory, uint32_t index,
             paramIndexMap_[id] = i;
             double value = 0;
             if (params_ && params_->get_value(plugin_, id, &value)){
-                paramCache_[i].store(value, std::memory_order_relaxed);
+                // CLAP reports plain values - store normalized
+                paramCache_[i].store(plainToNorm(i, value),
+                                     std::memory_order_relaxed);
             }
         }
     }
@@ -839,6 +844,7 @@ void CLAPPlugin::collectInputEvents(int numSamples){
             break;
         }
         case InputEvent::ParamValue:
+        {
             e.header.size = sizeof(clap_event_param_value_t);
             e.header.type = CLAP_EVENT_PARAM_VALUE;
             e.paramValue.param_id = event.paramId;
@@ -847,8 +853,11 @@ void CLAPPlugin::collectInputEvents(int numSamples){
             e.paramValue.port_index = event.portIndex;
             e.paramValue.channel = event.channel;
             e.paramValue.key = event.key;
-            e.paramValue.value = event.value;
+            // event.value is normalized (from Pd); CLAP wants a plain value
+            e.paramValue.value = normToPlain(paramIndexMap_[event.paramId],
+                                             event.value);
             break;
+        }
         case InputEvent::ParamMod:
             e.header.size = sizeof(clap_event_param_mod_t);
             e.header.type = CLAP_EVENT_PARAM_MOD;
@@ -919,10 +928,11 @@ void CLAPPlugin::dispatchOutputEvent(const OutputEvent& event) const {
         if (it != paramIndexMap_.end()){
             // the plugin changed the parameter itself (e.g. from its
             // own GUI) - keep the cache in sync so param_get() is up
-            // to date
-            paramCache_[it->second].store(event.value,
+            // to date. CLAP reports plain values - normalize them.
+            double value = plainToNorm(it->second, event.value);
+            paramCache_[it->second].store(value,
                                           std::memory_order_relaxed);
-            listener_->parameterAutomated(it->second, event.value);
+            listener_->parameterAutomated(it->second, value);
         }
         break;
     }
@@ -1098,6 +1108,36 @@ void CLAPPlugin::sendSysexEvent(const SysexEvent& event){
     eventQueue_.push(e);
 }
 
+// Pd normalized (0..1) <-> CLAP plain value conversion. If we don't know a
+// parameter's range (e.g. no params extension), assume [0, 1] (identity).
+double CLAPPlugin::normToPlain(int index, double value) const {
+    if (index >= 0 && index < (int)paramIds_.size()){
+        auto it = paramRange_.find(paramIds_[index]);
+        if (it != paramRange_.end()){
+            double min = it->second.first;
+            double max = it->second.second;
+            if (max > min){
+                return min + value * (max - min);
+            }
+        }
+    }
+    return value;
+}
+
+double CLAPPlugin::plainToNorm(int index, double value) const {
+    if (index >= 0 && index < (int)paramIds_.size()){
+        auto it = paramRange_.find(paramIds_[index]);
+        if (it != paramRange_.end()){
+            double min = it->second.first;
+            double max = it->second.second;
+            if (max > min){
+                return (value - min) / (max - min);
+            }
+        }
+    }
+    return value;
+}
+
 void CLAPPlugin::setParameter(int index, float value, int sampleOffset){
     if (index >= 0 && index < (int)paramIds_.size()){
         InputEvent e;
@@ -1120,7 +1160,8 @@ bool CLAPPlugin::setParameter(int index, std::string_view str, int sampleOffset)
         std::string buffer(str); // text_to_value expects a null terminated string
         if (params_ && params_->text_to_value(plugin_, paramIds_[index],
                                               buffer.c_str(), &value)){
-            setParameter(index, value, sampleOffset);
+            // text_to_value returns a plain value - normalize it
+            setParameter(index, plainToNorm(index, value), sampleOffset);
             return true;
         }
     }
@@ -1140,7 +1181,9 @@ float CLAPPlugin::getParameter(int index) const {
 
 size_t CLAPPlugin::getParameterString(int index, ParamStringBuffer& buffer) const {
     if (index >= 0 && index < (int)paramIds_.size()){
-        double value = paramCache_[index].load(std::memory_order_relaxed);
+        // paramCache_ holds normalized values; value_to_text wants plain
+        double value = normToPlain(index,
+                paramCache_[index].load(std::memory_order_relaxed));
         if (params_ && params_->value_to_text(plugin_, paramIds_[index], value,
                                               buffer.data(), buffer.size())){
             return strlen(buffer.data());
@@ -1245,7 +1288,9 @@ void CLAPPlugin::updateParamCache(){
         for (size_t i = 0; i < paramIds_.size(); ++i){
             double value = 0;
             if (params_->get_value(plugin_, paramIds_[i], &value)){
-                paramCache_[i].store(value, std::memory_order_relaxed);
+                // CLAP reports plain values - store normalized
+                paramCache_[i].store(plainToNorm(i, value),
+                                     std::memory_order_relaxed);
             }
         }
     }
