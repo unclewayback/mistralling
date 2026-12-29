@@ -1409,17 +1409,23 @@ void CLAPPlugin::writeBankData(std::string& buffer){
 #undef CLAP_STATE_ERROR
 
 bool CLAPPlugin::checkEditor() const {
-    // Phase 2: embedded X11 windows only, no floating windows (yet)
-    return gui_ && gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false);
+    // we support embedded X11 windows (preferred) and floating windows as a
+    // fallback for plug-ins which can't be embedded
+    return gui_ && (gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false)
+                    || gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, true));
 }
 
 bool CLAPPlugin::checkEditorResizable(){
-    if (!gui_ || !gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false)){
+    if (!gui_){
+        return false;
+    }
+    bool embedded = gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false);
+    if (!embedded && !gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, true)){
         return false;
     }
     // can_resize() is only guaranteed to work with an existing GUI,
     // so we briefly create and destroy it.
-    if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, false)){
+    if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, !embedded)){
         return false;
     }
     bool result = gui_->can_resize(plugin_);
@@ -1431,8 +1437,14 @@ bool CLAPPlugin::createGuiLazy(){
     if (guiCreated_){
         return true;
     }
-    if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, false)){
-        return false;
+    // prefer embedding; fall back to a floating (plug-in managed) window
+    // for plug-ins which can't be embedded
+    guiFloating_ = !gui_->is_api_supported(plugin_, CLAP_WINDOW_API_X11, false)
+        || !gui_->create(plugin_, CLAP_WINDOW_API_X11, false);
+    if (guiFloating_){
+        if (!gui_->create(plugin_, CLAP_WINDOW_API_X11, true)){
+            return false;
+        }
     }
     guiCreated_ = true;
     return true;
@@ -1450,14 +1462,19 @@ void CLAPPlugin::openEditor(void *window){
         LOG_ERROR("CLAPPlugin: couldn't create GUI");
         return;
     }
-    clap_window_t parent;
-    parent.api = CLAP_WINDOW_API_X11;
-    parent.x11 = (clap_xwnd)(uintptr_t)window;
-    if (!gui_->set_parent(plugin_, &parent)){
-        LOG_ERROR("CLAPPlugin: couldn't embed GUI into parent window");
-        gui_->destroy(plugin_);
-        guiCreated_ = false;
-        return;
+    if (guiFloating_){
+        // the plug-in manages its own top level window; we just show it
+        LOG_DEBUG("CLAPPlugin: showing floating GUI");
+    } else {
+        clap_window_t parent;
+        parent.api = CLAP_WINDOW_API_X11;
+        parent.x11 = (clap_xwnd)(uintptr_t)window;
+        if (!gui_->set_parent(plugin_, &parent)){
+            LOG_ERROR("CLAPPlugin: couldn't embed GUI into parent window");
+            gui_->destroy(plugin_);
+            guiCreated_ = false;
+            return;
+        }
     }
     if (!gui_->show(plugin_)){
         LOG_ERROR("CLAPPlugin: couldn't show GUI");

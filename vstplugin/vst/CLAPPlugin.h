@@ -295,6 +295,7 @@ class CLAPPlugin final : public IPlugin {
     // editor
     bool editorOpen_ = false;
     bool guiCreated_ = false;
+    bool guiFloating_ = false; // plug-in manages its own window (fallback)
     IWindow::ptr window_;
 
     // active plugin timers: timer id -> token
