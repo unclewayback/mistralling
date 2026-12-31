@@ -33,10 +33,13 @@ struct rfm1_core {
     wasm_function_inst_t f_flash_stage;
     wasm_function_inst_t f_halted;
     wasm_function_inst_t f_shutdown;
+    wasm_function_inst_t f_midi_in;
+    wasm_function_inst_t f_midi_out_take;
     uint32_t layout[RFM1_LAYOUT_COUNT];
     uint32_t panel_app;
     uint8_t *panel;
     uint32_t audio_buf_app;
+    uint32_t midi_buf_app;
     char id[32];
     char name[128];
     char version[64];
@@ -267,7 +270,38 @@ static int boot_fresh_flash(rfm1_core_t *core)
         set_error(core, NULL, 0, "rfm1_alloc failed for audio buffer");
         return -1;
     }
+    if (core->f_midi_out_take) {
+        core->midi_buf_app = alloc_app(core, sizeof(uint32_t));
+        if (!core->midi_buf_app) {
+            set_error(core, NULL, 0, "rfm1_alloc failed for MIDI buffer");
+            return -1;
+        }
+    }
     return 0;
+}
+
+int rfm1_core_midi_in(rfm1_core_t *core, uint32_t pkt)
+{
+    if (!core->f_midi_in)
+        return -1;
+    uint32_t argv[1] = {pkt};
+    if (call(core, core->f_midi_in, argv, 1) != 0)
+        return -1;
+    return (int)argv[0];
+}
+
+int rfm1_core_midi_out_take(rfm1_core_t *core, uint32_t *pkt)
+{
+    if (!core->f_midi_out_take || !core->midi_buf_app)
+        return 0;
+    uint32_t argv[1] = {core->midi_buf_app};
+    if (call(core, core->f_midi_out_take, argv, 1) != 0 || !argv[0])
+        return 0;
+    uint8_t *native = wasm_runtime_addr_app_to_native(core->inst, core->midi_buf_app);
+    if (!native)
+        return 0;
+    memcpy(pkt, native, sizeof *pkt);
+    return 1;
 }
 
 rfm1_core_t *rfm1_core_load(const char *path, char *err, size_t err_size)
@@ -338,6 +372,8 @@ rfm1_core_t *rfm1_core_load(const char *path, char *err, size_t err_size)
     core->f_flash_stage = wasm_runtime_lookup_function(core->inst, "rfm1_flash_stage");
     core->f_halted = wasm_runtime_lookup_function(core->inst, "rfm1_halted");
     core->f_shutdown = wasm_runtime_lookup_function(core->inst, "rfm1_shutdown");
+    core->f_midi_in = wasm_runtime_lookup_function(core->inst, "rfm1_midi_in");
+    core->f_midi_out_take = wasm_runtime_lookup_function(core->inst, "rfm1_midi_out_take");
 
     const struct {
         wasm_function_inst_t function;

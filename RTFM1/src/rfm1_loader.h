@@ -23,6 +23,9 @@ const char *rfm1_core_error(const rfm1_core_t *core);
 const uint16_t *rfm1_core_lcd(const rfm1_core_t *core);
 uint32_t rfm1_core_lcd_writes(const rfm1_core_t *core);
 
+int rfm1_core_midi_in(rfm1_core_t *core, uint32_t pkt);
+int rfm1_core_midi_out_take(rfm1_core_t *core, uint32_t *pkt);
+
 void rfm1_core_key(rfm1_core_t *core, uint32_t key, int down);
 void rfm1_core_button(rfm1_core_t *core, uint32_t button, int down);
 int rfm1_core_button_for_label(const rfm1_core_t *core, uint8_t label);

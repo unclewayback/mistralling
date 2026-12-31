@@ -75,11 +75,11 @@ The `fm1core_t` ABI has a **single-threaded contract**: every entry point of a c
   - `btn <id> <0|1>`: Press/release matrix button (14 buttons, ids `0..13` opaque; the firmware's `btn_id[]` map and `button_names[]` give labels such as `PLAY`, `HOME`, `GLO`, `FX`).
   - `enc <0..6> <delta>`: Relative turn of matrix encoder `0..6` (`FM1P_NENC`); the MASTER pot is a separate absolute value `0..1023` (`master`), not an encoder. Some firmwares group four encoders — the mapping is firmware-defined via `enc_id`/`enc_dir`.
   - `midi <byte1> <byte2> <byte3>`: Raw MIDI input to core.
-  - `save`: Persist virtual flash state to disk.
+  - `save`: Persist virtual flash state to disk (Milestone 3, not yet implemented).
 - **Outlets:**
   - Outlet 1 (`signal`): Left audio out.
   - Outlet 2 (`signal`): Right audio out.
-  - Outlet 3 (`anything`): MIDI out bytes / core status messages.
+  - Outlet 3 (`anything`): `midi <b1> <b2> <b3>` messages (core MIDI out) and `status <text>` messages (load results, halt notifications).
 
 ### `[fm1_hardware]`
 - **Inlets:**
@@ -95,7 +95,7 @@ The `fm1core_t` ABI has a **single-threaded contract**: every entry point of a c
 ## 6. Development Milestones
 1. **Milestone 1 — Minimal `.rfm1` Audio External (`[fm1_core~]`):**
    - Integrate WAMR, load a `.rfm1` file (`386dx` or `choralroot`), resolve `fm1core_t` ABI 6 layout offsets, and output clean stereo audio in Pd with simulated key presses (`key 0 1`).
-   - **Status: the headless half is done** — `src/rfm1_loader.c` (WAMR + WASI loader, ABI 6 boot per `RFM1-FORMAT.md` §7, layout validated against the wasm32 ABI) and `tests/test_rfm1_headless.c` are implemented. The Pd external itself is pending.
+   - **Status: done** — `src/rfm1_loader.c` (WAMR + WASI loader, ABI 6 boot per `RFM1-FORMAT.md` §7, layout validated against the wasm32 ABI), `tests/test_rfm1_headless.c`, and the `[fm1_core~]` external (`src/pd_fm1_core.c`: one core thread per instance running the whole ABI loop, audio via the lock-free `src/rfm1_pipe.c` ring with libsamplerate conversion, panel input through event queues, MIDI in/out, hot-swap `load`). Verified headless on 5 firmware; the Pd external itself needs testing inside Pd (see `fm1_core~-help.pd`).
 2. **Milestone 2 — Linux Hardware Bridge (`[fm1_hardware]`):**
    - Implement `PROTOCOL.md` handshake (`HELLO`) and `TILES` encoder on Linux over ALSA rawmidi (`snd_rawmidi`) first, then add `libusb-1.0` bulk endpoint support for high-FPS screen updates.
 3. **Milestone 3 — Multi-Instance Focus Switching & Persistence:**
