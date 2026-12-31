@@ -1,0 +1,220 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- TransitFM1's web installer page (GPL-3.0-only), with RemoteFM1's package and text. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* AudioWorklet and Web MIDI need a secure page: http -> https (not on a local server) */ if (location.protocol === "http:" && !/^(localhost|127\.|\[::1\]|.*\.localhost$)/.test(location.hostname)) location.replace("https:" + location.href.slice(5));</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install RemoteFM1</title>
+<meta name="description" content="RemoteFM1: the M-VAVE FM-1 as a USB or Bluetooth panel for a firmware running in your browser or on your computer. Install it from the browser.">
+<meta name="theme-color" content="#EE7A3C">
+<style>
+  /* RemoteFM1 for iOS's look, as the player's (web/site/css/site.css): the faceplate (Tangerine) for the header, the
+     app's warm dark sheet for the page; Chakra Petch, DM Sans and Unbounded (SIL OFL 1.1, the player's fonts/) */
+  @font-face { font-family: "Chakra Petch"; font-weight: 700; font-display: swap;
+    src: url("../fonts/ChakraPetch-Bold-latin.woff") format("woff"), url("../site/fonts/ChakraPetch-Bold-latin.woff") format("woff"); }
+  @font-face { font-family: "DM Sans"; font-weight: 100 1000; font-display: swap;
+    src: url("../fonts/DMSans-VF-latin.woff") format("woff"), url("../site/fonts/DMSans-VF-latin.woff") format("woff"); }
+  @font-face { font-family: "Unbounded"; font-weight: 700; font-display: swap;
+    src: url("../fonts/Unbounded-Bold-latin.woff") format("woff"), url("../site/fonts/Unbounded-Bold-latin.woff") format("woff"); }
+  :root {
+    --window: #17140F; --surface: #211E19; --raised: #2A251F; --raised-hover: #332D26; --well: #141210; --border: #3A352D;
+    --line: #2E2A23; --divider: #2E2A23; --text: #F3EBDC; --row-text: #E2D8C7; --muted: #A69C8A; --heading: #A69C8A;
+    --accent: #EE7A3C; --on-accent: #17140F; --ok: #3BD47A; --bad: #FF5F57; --amber: #F5A524;
+    --body: #EE7A3C; --label: #3A1606; --key: #924E3A; --hi: #A9614B; --lo: #64301F; --key-text: #FBEDE3; --led: #FFE6A8;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--window); color: var(--text); font: 500 15px/1.55 "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  header { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 14px; background: var(--body); color: var(--label); }
+  header a { color: var(--label); text-decoration: none; font-weight: 600; font-size: 13px; padding: 6px 10px; border-radius: 10px; }
+  header a:hover { background: rgba(0,0,0,.14); }
+  header .brand { display: flex; align-items: center; gap: 10px; font: 700 13px/1 "Chakra Petch", "DM Sans", sans-serif; letter-spacing: .14em; text-transform: uppercase; padding-left: 4px; }
+  .mark { width: 22px; height: 22px; border-radius: 6px; background: #141210; position: relative; box-shadow: 0 2px 0 rgba(0,0,0,.25); flex: none; }
+  .mark::after { content: ""; position: absolute; inset: 4px; border-radius: 2px; background: #C9D6EA; background-image: linear-gradient(transparent 45%, #13203A 45% 60%, transparent 60%); }
+  header nav { margin-left: auto; display: flex; gap: 4px; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font: 700 2.1rem/1.15 "Unbounded", "DM Sans", sans-serif; margin: 0 0 12px; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  h2 { font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--heading); margin: 0 0 12px; font-weight: 600; }
+  .lede { font-size: 1.08rem; color: var(--row-text); margin: 0 0 24px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 22px; margin: 0 0 14px; }
+  .warn { border-color: rgba(245, 165, 36, .45); }
+  .warn h2 { color: var(--amber); }
+  .card p { margin: 0 0 10px; }
+  .card p:last-child { margin-bottom: 0; }
+  ul { padding-left: 1.2em; margin: 8px 0 0; }
+  li { margin: 4px 0; }
+  button { font: inherit; font-weight: 600; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text); padding: 9px 18px; cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--raised); }
+  button.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-size: 1.05rem; font-weight: 700; padding: 13px 24px; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  body.busy button { pointer-events: none; opacity: 0.6; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .meta { color: var(--muted); font-size: 0.93rem; }
+  progress { width: 100%; height: 8px; margin-top: 14px; accent-color: var(--accent); }
+  .status { margin: 14px 0 0; min-height: 1.5em; }
+  .status.ok { color: var(--ok); font-weight: 600; }
+  .status.bad { color: var(--bad); font-weight: 600; }
+  .status.wait { color: var(--accent); font-weight: 600; }
+  body.busy button#midi-retry { pointer-events: auto; opacity: 1; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--muted); }
+  pre { white-space: pre-wrap; font-size: 0.8rem; color: var(--muted); max-height: 240px; overflow: auto; background: var(--well); border-radius: 12px; padding: 12px; }
+  input[type=file] { max-width: 100%; color: var(--muted); }
+  label.check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; color: var(--row-text); }
+  label.check input { margin-top: 4px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
+  .choice { margin-top: 14px; display: grid; gap: 2px; }
+  .choice[hidden] { display: none; }
+  .choice label.check { margin-top: 6px; }
+  a { color: var(--accent); }
+  code { font-size: .9em; background: var(--well); padding: 1px 5px; border-radius: 4px; }
+  .sha { word-break: break-all; font-size: .8rem; }
+  footer { color: var(--muted); font-size: 0.88rem; margin-top: 32px; }
+  #browser-warn { color: var(--amber); font-weight: 600; }
+  a.button { display: inline-block; text-decoration: none; font-weight: 700; border-radius: 999px; }
+  a.button.primary { background: var(--accent); color: var(--on-accent); font-size: 1.05rem; padding: 13px 24px; box-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  .next { margin-top: 16px; padding: 16px 18px; border-radius: 18px; background: var(--well); border: 1px solid rgba(61, 220, 132, .35); }
+  .next[hidden] { display: none; }
+  .next p { margin: 0 0 12px; color: var(--row-text); }
+  .next .meta { margin: 12px 0 0; color: var(--muted); }
+  .next-title { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.08rem; color: var(--text) !important; }
+  .next .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(61, 220, 132, .16), 0 0 8px rgba(61, 220, 132, .55); flex: none; }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand player" href="../"><span class="mark"></span>FM-1 Player</a>
+  <nav><a class="player" href="../">Play firmwares</a><a class="player" href="../?open=carts" title="Send DX7 cartridges (.syx) to your FM-1, list and delete them">DX7 cartridges</a><a href="https://shrub.audio/fm1ception/" target="_blank" rel="noopener" title="FM-1Ception: a VST3 / AU plugin and desktop app for Mac, Windows and Linux">Get FM-1Ception</a><a href="https://github.com/Quixotic7/RemoteFM1" target="_blank" rel="noopener">Source</a></nav>
+</header>
+<main>
+  <h1>Install Remote<span>FM1</span></h1>
+  <p class="lede">RemoteFM1 turns the M-VAVE FM-1 into a panel, over USB or Bluetooth MIDI. Its keys, buttons, knobs and
+    MASTER go to the computer, and the computer draws its screen and lights its LEDs. On its own, it is a DX7 with
+    Yamaha's 256 ROM voices and <a class="player" href="../?open=carts">your own cartridges</a>. Connected,
+    a firmware running on the computer plays, in <a class="player" href="../">this site's player</a>, in <a href="https://shrub.audio/fm1ception/" target="_blank" rel="noopener">FM-1Ception</a> or in <code>fm1remote</code>,
+    and over USB the computer can play through the FM-1's speaker or headphones.</p>
+
+  <section class="card warn">
+    <h2>Before you start</h2>
+    <p><b>ChoralRoot users: back up first</b> with ChoralRoot's own page
+      (<a href="https://quixotic7.github.io/ChoralRootFM1/webapp/installer/">its installer's Back up button</a>). RemoteFM1
+      reads and writes nothing of what ChoralRoot keeps, and ChoralRoot finds it all when you go back; a backup costs a
+      minute and covers the unexpected.</p>
+    <p><b>Close every app that uses MIDI:</b> DAWs (Ableton Live, Logic, ...), synth editors, and other browser tabs with
+      an FM-1 page. An app sending MIDI clock to the FM-1 can stall an install halfway.</p>
+    <p><b>Chrome or Edge on a computer:</b> installing needs Web MIDI with SysEx. The FM-1 charged, switched on and
+      connected with a USB data cable, directly. Installing firmware is at your own risk.</p>
+    <p id="browser-warn" hidden>This browser has no Web MIDI: open this page in Chrome or Edge.</p>
+  </section>
+
+  <section class="card">
+    <h2>Install</h2>
+    <p class="meta">RemoteFM1 <span id="ver">…</span>, released <span id="date">…</span>. SHA-256 <span class="sha" id="sha">…</span></p>
+    <ul id="notes"></ul>
+    <div id="variant" class="choice" hidden>
+      <label class="check"><input type="radio" name="variant" id="pkg-ble" checked><span><b>USB + Bluetooth MIDI</b>: the
+        panel also works without a cable.</span></label>
+      <label class="check"><input type="radio" name="variant" id="pkg-usb"><span><b>USB only</b>: no radio.</span></label>
+    </div>
+    <p class="meta">Flashing for an Ableton Move? RemoteFM1's Wi-Fi build is on <a class="move-link" href="../move/">remotefm1.com/move</a>.</p>
+    <label class="check"><input type="checkbox" id="midi-closed"><span>DAWs and every other app that uses MIDI are
+      closed.</span></label>
+    <div class="row" style="margin-top:16px">
+      <button id="go" class="primary" disabled>Install RemoteFM1</button>
+      <button id="check">What is on my FM-1?</button>
+    </div>
+    <div id="override-box" hidden>
+      <label class="check"><input type="checkbox" id="override"><span>I understand the risk: install over this firmware
+        anyway. An install over Sloop or a Felucca beta has left FM-1s that no longer start.</span></label>
+    </div>
+    <progress id="bar" max="1000" value="0" hidden></progress>
+    <p id="status" class="status" role="status"></p>
+    <div class="row"><button id="midi-retry" hidden>Try again</button></div>
+    <div id="next" class="next" hidden>
+      <p class="next-title"><span class="dot"></span>Open the player: your FM-1 connects automatically</p>
+      <p>This page was just allowed MIDI, and the player is on the same site, so it finds the FM-1 by itself once it
+        shows REMOTE FM1 / WAITING FOR HOST (a few seconds after the restart).</p>
+      <div class="row"><a class="player button primary" href="../">Open the player</a></div>
+      <p class="meta">If it doesn't connect: check the FM-1 shows REMOTE FM1 / WAITING FOR HOST, then press <b>Connect FM-1</b>
+        at the top of the player (or <b>Play on my FM-1</b>), and allow MIDI if Chrome asks.</p>
+    </div>
+    <details><summary>Log</summary><pre id="log"></pre></details>
+  </section>
+
+  <section class="card">
+    <h2>Then</h2>
+    <p>The FM-1 restarts showing REMOTE FM1 / WAITING FOR HOST, its key lights dim. Open <a class="player" href="../">the
+      player</a> in Chrome or Edge: once MIDI is allowed for this site, it connects to the FM-1 by itself (the
+      <b>Connect FM-1</b> button at its top shows the state; press it if it stays grey). Pick a firmware and press Play.
+      On a Mac, <code>fm1remote</code> and <a href="https://shrub.audio/fm1ception/" target="_blank" rel="noopener">FM-1Ception</a> use it too (<a href="https://github.com/Quixotic7/RemoteFM1#using-it">how</a>).</p>
+    <p><b>Without a cable</b> (the USB + Bluetooth package): connect the FM-1 as a Bluetooth MIDI device (on a Mac: Audio
+      MIDI Setup &gt; MIDI Studio &gt; Bluetooth). Its name, "FM-1" and four characters, is on its waiting screen. The
+      screen is slower that way. Installing always goes over USB.</p>
+    <p><b>Sound on the FM-1:</b> over USB the computer sees an audio output named "FM-1"; pick it, and the FM-1's speaker
+      or headphones play, with MASTER as the volume.</p>
+  </section>
+
+  <section class="card" id="carts">
+    <h2>Your DX7 cartridges</h2>
+    <p>On its own, RemoteFM1 is a DX7: Yamaha's 8 ROM cartridges, plus up to 16 of your own as USER banks (GLO + SELECT
+      picks a cartridge). Send them from the player: pick a 32-voice DX7 <code>.syx</code> file, send it to the FM-1,
+      and see, replace or delete the banks it keeps.</p>
+    <div class="row"><a class="player button primary" href="../?open=carts">Manage my DX7 cartridges</a></div>
+    <p class="meta">Chrome or Edge, with the FM-1 on USB running RemoteFM1 0.3.1 or newer. Installing ChoralRoot or the
+      stock firmware erases the banks: send them again after coming back.</p>
+  </section>
+
+  <section class="card">
+    <h2>If an install is cut off</h2>
+    <p>A pulled cable or a flat battery is not the end: switch the FM-1 off and on. It comes back in <b>update mode</b>:
+      a black screen (three short flashes of the key lights), or UPDATING / DO NOT UNPLUG, depending on the firmware it
+      was leaving. Open this page (or the installer you were using) and press <b>Install</b> again with the same
+      firmware: it finishes the write.</p>
+    <p class="meta">Leaving RemoteFM1 0.1, ChoralRoot or TransitFM1: do not switch off and on twice in a row while it is
+      in update mode: the second time it drops into the chip's own USB boot ("WL82 UBOOT1.00"), where
+      <a href="https://github.com/Quixotic7/MvaveFM1Unbricker">MvaveFM1Unbricker</a> (Windows or Linux) or the
+      <a href="https://github.com/kurogedelic/FM-1-transporter">FM-1 Transporter</a> take over. Arriving from the official
+      V15, a cut-off write ends there rather than in update mode. On RemoteFM1 0.2, holding <b>REC</b> while switching on
+      enters that USB boot on purpose (0.1: <b>OCT-</b>, its own update mode).</p>
+  </section>
+
+  <section class="card">
+    <h2>Leaving RemoteFM1</h2>
+    <p>Install the next firmware with its own installer, as you would over the official firmware. <b>RemoteFM1 0.2
+      answers installers as itself</b> (<code>FM-1_52000301</code> for 0.3.1, <code>FM-1_72000400</code> from 0.4.0, USB device "FM-1"; 0.1 answered as V15,
+      <code>FM-1_015</code>). An installer that does not know it yet may refuse it: then install that firmware's
+      <code>.fwsc</code> from here (below). RemoteFM1 writes the next firmware with its own update loader. To go back to
+      stock, install M-VAVE's official V15 <code>FM-1.fwsc</code> (below); to go on to V16, update from V15 with M-VAVE's
+      M-UPGRADE.</p>
+    <p><b>M-VAVE's V16</b>, <b>Baud Girl</b>, and any firmware whose image is larger than the app area: install the
+      official V15 first, then that firmware from V15 with its own installer (V16: M-VAVE's M-UPGRADE).</p>
+    <details>
+      <summary>Install a package file from here</summary>
+      <p class="meta">An FM-1 package (<code>.fwsc</code>), for example M-VAVE's <code>FM-1.fwsc</code> or the release of the
+        firmware you are going to. Also finishes a cut-off install of that file.</p>
+      <div class="row">
+        <input type="file" id="file" accept=".fwsc">
+        <button id="file-go" disabled>Install this file</button>
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    <p>RemoteFM1 is free software (<a href="https://github.com/Quixotic7/RemoteFM1">source</a>). Its firmware is MPL-2.0 from
+      0.2, built on <a href="https://github.com/charlesvestal/fm1-base">fm1-base</a> and
+      <a href="https://github.com/hugelton/felucca-bsp">felucca-bsp</a>; the USB + Bluetooth package links JieLi's
+      Bluetooth library (Apache-2.0). 0.1.1 is GPL-3.0-only, built on <a href="https://github.com/Quixotic7/TransitFM1">TransitFM1</a>,
+      <a href="https://github.com/zvenson/dinghy">Dinghy</a>, <a href="https://github.com/hugelton/Felucca">Felucca</a>'s
+      platform as <a href="https://github.com/isod89/sloop-fm1">SLOOP</a> carries it, and
+      <a href="https://github.com/Quixotic7/ChoralRootFM1">ChoralRoot FM-1</a>'s boot stub. This page is TransitFM1's
+      (GPL-3.0-only). Every package holds three JieLi AC79 SDK files (Apache-2.0) and its fonts (OFL-1.1):
+      <a href="firmware/">the packages, their sums and every licence</a>.</p>
+    <p>"M-VAVE" and "FM-1" belong to their owners. RemoteFM1 is not made or endorsed by M-VAVE.</p>
+  </footer>
+</main>
+<script type="module" src="installer.js"></script>
+</body>
+</html>

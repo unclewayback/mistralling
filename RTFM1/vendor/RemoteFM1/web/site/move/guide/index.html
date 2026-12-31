@@ -1,0 +1,786 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- remotefm1.com/move/guide: RemoteFM1 on the Move (RemoteFM14Move): what is new in 0.7.0, 0.6.0 and 0.5.0, how to get
+     around, and the keymaps. The shortcuts are the released module's own (its built-in help, module/help.json, and
+     the core's README, rfm1cs-abletonmove 0.17.0); keep them in step with a release. The keymaps' Move is drawn by
+     guide.js: a list item names its controls in data-ctl. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RemoteFM1 on the Move: guide and shortcuts</title>
+<meta name="description" content="RemoteFM1 on the Ableton Move: what is new in 0.7.0, how to get around, and keymaps of its shortcuts.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="../img/fm1-pixel.png">
+<link rel="stylesheet" href="../css/move.css">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<a class="skip" href="#keys">Skip to the keymaps</a>
+<header class="top">
+  <a class="brand" href="../" aria-label="RemoteFM1 for Move"><span class="mark" aria-hidden="true"></span><b>RemoteFM1</b><i>for Move</i></a>
+  <nav class="nav" aria-label="Sections">
+    <a href="#new">What's new</a><a href="#around">Getting around</a><a href="#places">Places</a><a href="#keys">Keymaps</a>
+  </nav>
+  <a class="toc-btn" href="#toc">Contents</a>
+  <a class="back" href="../">Set-up page</a>
+</header>
+
+<main id="top" class="guide">
+<section class="ghero">
+  <p class="kicker"><span class="inv">GUIDE</span>RemoteFM1 on the Move · 0.7.0</p>
+  <h1>Find your way, <em>fast.</em> </h1>
+  <p class="lede">Three FM-1 firmwares or Schwung instruments at once on an Ableton Move, a 16-track sequencer, a session view, a sampler, a kit,
+    a looper, projects and states. This page says what is new, how to get around, and shows the shortcuts on the Move itself.</p>
+  <div class="row">
+    <a class="btn primary" href="#keys">The keymaps</a>
+    <a class="btn" href="#around">Getting around</a>
+    <a class="btn" href="#new">What's new</a>
+  </div>
+  <p class="fine">Not installed yet? <a href="../#setup">Set it up</a> first. Update from Schwung Manager: Modules ›
+    Install Custom Module › From GitHub URL › <code>Quixotic7/remoteFM14Move</code>.</p>
+</section>
+
+<!-- the contents: beside the page on a wide screen, under the title on a narrow one, where the header's Contents
+     button opens a copy of it (guide.js). Keep it in step with the sections and the keymaps. -->
+<nav id="toc" class="toc" aria-label="Contents">
+  <p class="toc-t">Contents</p>
+  <ol class="toc-list">
+    <li><a class="toc-h" href="#new">What's new</a><ul><li><a href="#new-070">0.7.0</a></li><li><a href="#new-060">0.6.0</a></li><li><a href="#new-050">0.5.0</a></li></ul></li>
+    <li><a class="toc-h" href="#around">Getting around</a></li>
+    <li><a class="toc-h" href="#places">Where things are</a></li>
+    <li><a class="toc-h" href="#keys">Keymaps</a></li>
+    <li class="toc-g"><a class="toc-s" href="#k-buttons">Buttons and shortcuts</a>
+      <ul><li><a href="#km-tracks">Track buttons</a></li>
+        <li><a href="#km-menu">Track held</a></li>
+        <li><a href="#km-shift">Shift + step</a></li>
+        <li><a href="#km-back">Back held</a></li></ul></li>
+    <li class="toc-g"><a class="toc-s" href="#k-play">Play and sequence</a>
+      <ul><li><a href="#km-fm1">FM-1 layout</a></li>
+        <li><a href="#km-seq">Sequencer</a></li>
+        <li><a href="#km-pages">Knob pages</a></li>
+        <li><a href="#km-step">A step held</a></li>
+        <li><a href="#km-session">Session view</a></li>
+        <li><a href="#km-arp">Arp</a></li></ul></li>
+    <li class="toc-g"><a class="toc-s" href="#k-load">Choose and save</a>
+      <ul><li><a href="#km-fw">Firmware list</a></li>
+        <li><a href="#km-inst">Instruments</a></li>
+        <li><a href="#km-states">States</a></li>
+        <li><a href="#km-projects">Projects</a></li></ul></li>
+    <li class="toc-g"><a class="toc-s" href="#k-track4">Track 4</a>
+      <ul><li><a href="#km-mixer">Mixer</a></li>
+        <li><a href="#km-routing">Routing</a></li>
+        <li><a href="#km-kit">Kit</a></li>
+        <li><a href="#km-looper">Looper</a></li>
+        <li><a href="#km-steploop">Step Looper</a></li></ul></li>
+    <li class="toc-g"><a class="toc-s" href="#k-record">Record</a>
+      <ul><li><a href="#km-sampler">Sampler</a></li>
+        <li><a href="#km-takes">Takes and Trim</a></li></ul></li>
+  </ol>
+</nav>
+
+<div class="gbody">
+<!-- ============================================================ WHAT'S NEW -->
+<section id="new" class="sec">
+  <header class="sec-head">
+    <p class="num">01</p>
+    <h2>What's new</h2>
+    <p class="sub">The latest releases: <b>0.7.0</b> (30 November 2026), <b>0.6.0</b> and <b>0.5.0</b>.</p>
+  </header>
+  <div class="news">
+    <article class="rel panel" id="new-070" data-tab="0.7.0">
+      <ul class="rel-items">
+        <li><b>The Looper</b>
+          <p>Audio loops on Track 4, its fourth view: four lanes across, eight scenes down. Press Sample, then a pad:
+            it records from the next bar, ends on a bar and plays at once. <a href="#km-looper">Keymap</a></p></li>
+        <li><b>The Step Looper</b>
+          <p>Shift + step 4, the cylinder: four step keys a lane, over any view. Record, play, overdub, stop, replace.
+            The screen says what each key does. <a href="#km-steploop">Keymap</a></p></li>
+        <li><b>Loops follow the tempo</b>
+          <p>Warp: Repitch, or Grains and Beats, which keep the pitch. Load your own sounds with the jog's click. Loops
+            are kept with the project.</p></li>
+        <li><b>Schwung instruments</b>
+          <p>Play a Schwung instrument installed on your Move on Track 1, 2 or 3: the firmware list, then the jog's
+            click with nothing picked. Knob pages, step locks, States and projects. A heavy one may be taken out
+            (Too busy), its sound kept. <a href="#km-inst">Keymap</a></p></li>
+        <li><b>The Mixer's live meters</b>
+          <p>A tall meter for each track, its level marked beside it. The jog steps through Level, Pan and the sends.
+            Play works in the Mixer and Routing. <a href="#km-mixer">Keymap</a></p></li>
+        <li><b>Routing shows the Kit</b>
+          <p>Its pad is under the firmwares, and Out is the bottom right pad.
+            <a href="#km-routing">Keymap</a></p></li>
+        <li><b>Sample arms in the Kit and the Looper</b>
+          <p>Sample, then a pad, records into it. <kbd>Back</kbd> + <kbd>Sample</kbd> opens the sampler from anywhere.
+            A kit pad's recording has its own Source.</p></li>
+        <li><b>The FM-1 layout's octaves</b>
+          <p>The lower octave is on the bottom two rows. Low Octave in Global settings brings the old order
+            back.</p></li>
+        <li><b>States keep more</b>
+          <p>61 more of the catalog's newer firmware builds can save their full working memory.
+            <a href="#km-states">Keymap</a></p></li>
+        <li><b>Levels: 100 is 0 dB</b>
+          <p>Firmware and kit levels in older projects keep their numbers, so they play about 2 dB louder.</p></li>
+        <li><b>Help on the page</b>
+          <p>The <kbd>?</kbd> on the Move's page shows help for what you are doing on the Move, and follows you.</p></li>
+      </ul>
+    </article>
+    <article class="rel panel" id="new-060" data-tab="0.6.0">
+      <ul class="rel-items">
+        <li><b>The kit</b>
+          <p>A 16-pad sampler on Track 4: tap Track 4 round Mixer, Routing, Kit, or hold it + pad 3. The left pads are
+            the kit, each row on its own track, 13 to 16. The right pads play the chosen pad in pitches or chops.
+            <a href="#km-kit">Keymap</a></p></li>
+        <li><b>Pages and engines</b>
+          <p>The jog turns the pages: Sample Kit, Pad Sample, Pad Sample 2, Trig, Warp, Filter, Pad Mix, Kit Mix. Six
+            engines: One Shot, Momentary, Loop, Pitch Env, LoFi and Granular.</p></li>
+        <li><b>Loading sounds</b>
+          <p>Press a pad, click the jog: My Samples, with your takes, and the Move Library, Move's own sounds. The
+            sound the jog rests on is on the pad; play the pad to hear it. Browsing never previews.</p></li>
+        <li><b>Your samples are never changed</b>
+          <p>A pad's sound is copied into the project; edits make new files there. Export Samples (Shift + step 3 on a
+            kit track) copies the kit's sounds into a new folder in My Samples, a file a pad.</p></li>
+        <li><b>Copy, Mix, Join on the jog</b>
+          <p>Hold Copy and turn the jog for the mode, press the source pad, then each target: done at once. Onto an
+            empty pad, Mix and Join copy.</p></li>
+        <li><b>Sequencing with held steps</b>
+          <p>A tapped step is a plain hit. Hold a step: a knob locks its value, the volume knob sets its velocity, the
+            jog its length, Left / Right its timing. A lock on a step without a hit is a ghost trigger. Delete + touch a
+            knob clears that knob's locks; with a step held, just that step's.</p></li>
+        <li><b>Levels in dB</b>
+          <p>Every level, a firmware's, the kit's or a pad's, shows the same popup in dB, 0.5 dB a detent.</p></li>
+        <li><b>Shut Down?</b>
+          <p>Press the power button, click the jog: RemoteFM1 saves, then the Move turns off. Holding it still
+            works.</p></li>
+        <li><b>Update and Listen here</b>
+          <p>The page's settings sheet installs a signed <code>.rfm1u</code> build, with Undo last update. The
+            headphones button plays the Move on the phone or iPad with the page open.</p></li>
+        <li><b>Exit</b>
+          <p>The last row of Global settings: click, then click again to leave RemoteFM1.</p></li>
+      </ul>
+    </article>
+    <article class="rel panel" id="new-050" data-tab="0.5.0">
+      <ul class="rel-items">
+        <li><b>A sampler</b>
+          <p>Sample opens it. It records the master, one firmware on its own, the audio input, or stems: the master
+            and each firmware as separate files. <a href="#km-sampler">Keymap</a></p></li>
+        <li><b>Four ways to record</b>
+          <p>Capture keeps what you just played. Bars starts and ends on the bar line. Threshold starts with the
+            sound. Manual starts and ends at your press.</p></li>
+        <li><b>Takes in the Move's own library</b>
+          <p>Every take is a WAV file in <code>Samples/RemoteFM1</code>, a folder a day, so Move's sample browser
+            lists it. Firmwares that read audio, like Elasticat, see the same takes as <code>audio/rec</code>.</p></li>
+        <li><b>Play, trim and edit a take</b>
+          <p>The Takes tab lists everything you recorded. A click on a take: Play, Trim, Normalize, Reverse, Fade In,
+            Fade Out, Delete, with one step of Undo. <a href="#km-takes">Keymap</a></p></li>
+        <li><b>The sampler on your phone</b>
+          <p>The Move's page has a Sampler window next to Mix &amp; FX: the settings and the record key, your takes
+            with playback, the same edits, rename, download and delete.</p></li>
+        <li><b>Minus in the FM-1 layout</b>
+          <p>It no longer switches firmware: the Track buttons do that.</p></li>
+      </ul>
+    </article>
+  </div>
+  <p class="fine" style="margin-top:16px">The full lists:
+    <a href="https://github.com/Quixotic7/remoteFM14Move/releases" target="_blank" rel="noopener">RemoteFM14Move's releases</a>.
+    Projects saved by 0.7.0 do not open in 0.6.0 or older; older projects load as they were.</p>
+</section>
+
+<!-- ============================================================ GETTING AROUND -->
+<section id="around" class="sec">
+  <header class="sec-head">
+    <p class="num">02</p>
+    <h2>Getting around</h2>
+    <p class="sub">Eight things, in the order you meet them. The <b>four Track buttons</b> beside the pads are the way
+      to everything.</p>
+  </header>
+  <ol class="walk panel" data-tab="START HERE">
+    <li><b>Three slots, three Track buttons</b>
+      <p>Track 1, 2 and 3 are the three slots: orange, blue, yellow. <kbd>Tap</kbd> one to play what it holds.
+        <kbd>Double tap</kbd> it to choose a firmware or a <a href="#km-inst">Schwung instrument</a>: a pad picks
+        one, the jog's click loads it.
+        <kbd>Hold</kbd> it for its menu.</p></li>
+    <li><b>Every slot has a layout</b>
+      <p>Hold the Track and press a pad of the top row. <kbd>FM-1</kbd>: the pads are the FM-1's keys, the knobs and
+        buttons the firmware's own. <kbd>Own</kbd>: the firmware's own Move layout, when it brings one (ChoralRoot
+        does). <kbd>Scale</kbd> <kbd>Chroma</kbd> <kbd>Drum</kbd> <kbd>Octave</kbd>: the note layouts.</p></li>
+    <li><b>A note layout is the sequencer</b>
+      <p>The pads play the selected track, the 16 steps are its clip, Play starts it. There are 16 tracks, shared by
+        the three firmwares: hold a Track and press a step to choose the track that firmware plays.</p></li>
+    <li><b>The jog turns the knob pages</b>
+      <p>TRIG, FM-1, ENGINE, then the CC banks. Touch any knob and the screen names it and shows its value. Each
+        track remembers its page.</p></li>
+    <li><b>Menu is session view</b>
+      <p>All the clips on the pads: a column a track, the last column the scenes. Menu again takes you back.</p></li>
+    <li><b>Track 4 is everything else</b>
+      <p><kbd>Tap</kbd>: the Mixer, again for Routing (your Schwung effects), then the Kit, then the Looper.
+        <kbd>Double tap</kbd>: the 32 projects.
+        <kbd>Hold</kbd> + a step: the Shift shortcuts, from anywhere.</p></li>
+    <li><b>Back only closes</b>
+      <p>One click closes the last menu or latch. It never changes where you are. Lost? <kbd>Back</kbd> +
+        <kbd>Delete</kbd> closes everything, then tap a Track.</p></li>
+    <li><b>Leaving</b>
+      <p><kbd>Shift</kbd> + touch the volume knob + click the jog, or Exit, the last row of Global settings. Move's
+        own software starts again. The power button asks Shut Down?: the jog's click saves and turns the Move off.</p></li>
+  </ol>
+  <div class="rules">
+    <div class="rule"><b>Only Play starts it</b><p>Steps, pads, menus and loading never start or stop the transport.
+      A scene pad is the one exception.</p></div>
+    <div class="rule"><b>Click, hold, double</b><p>A quick click on Loop or Mute latches it; a hold lasts while you
+      hold. A Track: tap, hold, double tap.</p></div>
+    <div class="rule"><b>Lit knobs do something</b><p>A dark knob is unused where you are. Touch a lit one to read
+      its name before turning it.</p></div>
+    <div class="rule"><b>The screen answers</b><p>Every press names what it did. With Speech on (Global settings),
+      the Move says it too.</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ PLACES -->
+<section id="places" class="sec">
+  <header class="sec-head">
+    <p class="num">03</p>
+    <h2>Where things are</h2>
+    <p class="sub">Every place, how to get there, how to leave.</p>
+  </header>
+  <div class="places panel" data-tab="PLACES">
+    <div class="place"><b>A firmware</b><p><span>Go</span><kbd>Tap</kbd> Track 1, 2 or 3</p><p><span>Then</span>it plays in its layout</p></div>
+    <div class="place"><b>Its layouts and tracks</b><p><span>Go</span><kbd>Hold</kbd> Track 1, 2 or 3</p><p><span>Leave</span>let go</p></div>
+    <div class="place"><b>The firmware list</b><p><span>Go</span><kbd>Double tap</kbd> Track 1, 2 or 3</p><p><span>Leave</span><kbd>Back</kbd></p></div>
+    <div class="place"><b>Schwung instruments</b><p><span>Go</span>the firmware list, then the jog's click with nothing picked</p><p><span>Leave</span><kbd>Back</kbd></p></div>
+    <div class="place"><b>States</b><p><span>Go</span>Track held + pad 7 of the top row, or <kbd>Loop</kbd> in the firmware list</p><p><span>Leave</span><kbd>Back</kbd></p></div>
+    <div class="place"><b>Session view</b><p><span>Go</span><kbd>Menu</kbd> in a note layout; <kbd>Back</kbd> + <kbd>Menu</kbd> anywhere</p><p><span>Leave</span><kbd>Menu</kbd></p></div>
+    <div class="place"><b>Mixer, Routing, Kit, Looper</b><p><span>Go</span><kbd>Tap</kbd> Track 4, again for the next; Track 4 held + pad 1, 2, 3 or 4</p><p><span>Leave</span>tap Track 1, 2 or 3</p></div>
+    <div class="place"><b>Projects</b><p><span>Go</span><kbd>Double tap</kbd> Track 4, or <kbd>Shift</kbd> + step 1</p><p><span>Leave</span>tap a Track</p></div>
+    <div class="place"><b>Tempo, Groove, Keys, Arp…</b><p><span>Go</span><kbd>Shift</kbd> + a step; Track 4 held + a step anywhere</p><p><span>Leave</span><kbd>Back</kbd></p></div>
+    <div class="place"><b>The FM-1's screen</b><p><span>Go</span>a phone or computer on the same Wi-Fi: <code>remotefm1.local:7730</code></p><p><span>Also</span>Mix, FX, States, Projects, files</p></div>
+  </div>
+</section>
+
+<!-- ============================================================ KEYMAPS -->
+<section id="keys" class="sec">
+  <header class="sec-head">
+    <p class="num">04</p>
+    <h2>Keymaps</h2>
+    <p class="sub">One Move for each place. The lit controls are the ones that matter there; the numbers match the
+      list. Point at a line, or press a lit control, to see it alone.</p>
+  </header>
+  <h3 class="km-group" id="k-buttons">Buttons and shortcuts</h3>
+  <figure class="km panel" id="km-tracks" data-tab="EVERYWHERE" data-oled="RemoteFM1|16 TRACKS">
+    <div class="km-head"><h4>The Track buttons and friends</h4><p>These work wherever you are.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="t1-3"><b>Track 1, 2, 3: the firmwares</b>
+        <p><em>Tap</em> play that firmware, in its layout</p>
+        <p><em>Hold</em> its menu: layouts, scales, tracks</p>
+        <p><em>Double tap</em> the firmware list</p>
+        <p><em>Hold + volume</em> that firmware's level</p></li>
+      <li data-ctl="t4"><b>Track 4: mix, kit, looper, projects, shortcuts</b>
+        <p><em>Tap</em> the Mixer; again: Routing; the <a href="#km-kit">Kit</a>; the <a href="#km-looper">Looper</a></p>
+        <p><em>Hold</em> pad 1 Mixer, pad 2 Routing, pad 3 Kit, pad 4 Looper, pad 5 projects, a step: its Shift shortcut</p>
+        <p><em>Double tap</em> the projects</p></li>
+      <li data-ctl="back"><b>Back</b>
+        <p><em>Click</em> closes one layer: a menu, a latch. Never changes the view</p>
+        <p><em>Hold</em> shortcuts: <a href="#km-back">Back held</a></p></li>
+      <li data-ctl="menu"><b>Menu</b>
+        <p><em>Note layout</em> track view ↔ session view</p>
+        <p><em>FM-1 layout</em> the firmware's HOME. Session view: Track held + Menu</p></li>
+      <li data-ctl="play"><b>Play</b>
+        <p>The sequencer, and the clock to every firmware. Where Play is the firmware's own: <kbd>Back</kbd> + <kbd>Play</kbd></p></li>
+      <li data-ctl="vol"><b>Volume</b>
+        <p>The master level. With Track 1, 2 or 3 held: that firmware's. Track 4 held: the kit's, or the loops' in the Looper. In dB, 0.5 dB a detent</p></li>
+      <li data-ctl="shift vol jog" data-n="×"><b>Leave RemoteFM1</b>
+        <p><kbd>Shift</kbd> + touch the volume knob + click the jog. Or Exit, Global settings' last row: click, click again</p></li>
+    </ol>
+    <p class="km-note">The power button: a press asks Shut Down?, the jog's click confirms (all is saved, then the Move
+      turns off). Back, power again or any button, pad or step: cancel. Hold it 2 s: off at once.</p>
+  </figure>
+
+  <figure class="km panel" id="km-menu" data-tab="TRACK 1, 2 OR 3 HELD" data-oled="ChoralRoot|SCALE · C MINOR">
+    <div class="km-head"><h4>A Track held: its menu</h4><p>Hold Track 1, 2 or 3. Everything here is for that firmware.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="t1" data-col="8"><b>Hold Track 1, 2 or 3</b><p>Then, while it is held:</p></li>
+      <li data-ctl="p11" data-col="0"><b>Pad 1: FM-1 layout</b><p>The pads become the FM-1's keys</p></li>
+      <li data-ctl="p12" data-col="1"><b>Pad 2: the firmware's own layout</b><p>Lit when the firmware brings one</p></li>
+      <li data-ctl="p13-6" data-col="2"><b>Pads 3 to 6: note layouts</b><p>Scale, Chroma, Drum, Octave. These are the sequencer</p></li>
+      <li data-ctl="p17" data-col="3"><b>Pad 7: States</b><p>The firmware's 32 states</p></li>
+      <li data-ctl="p18" data-col="4"><b>Pad 8: Latch</b><p>Notes keep sounding</p></li>
+      <li data-ctl="row2 row3 row4" data-col="5"><b>The other pads: 24 scales</b></li>
+      <li data-ctl="steps" data-col="6"><b>Steps: the 16 tracks</b>
+        <p><em>Click</em> select the track this firmware plays</p>
+        <p><em>Double click</em> solo it (purple)</p>
+        <p><em>Hold</em> send it to this firmware, or not (lit: yes)</p></li>
+      <li data-ctl="jog up down" data-col="7"><b>Jog: root. Plus / minus: octave</b></li>
+      <li data-ctl="vol" data-col="9"><b>Volume: this firmware's level</b></li>
+    </ol>
+  </figure>
+
+  <figure class="km panel" id="km-shift" data-tab="SHIFT HELD" data-oled="Tempo|120.0 BPM">
+    <div class="km-head"><h4>Shift + a step</h4><p>The icons under the steps light while Shift is held. Back closes a menu.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys tight">
+      <li data-ctl="s1" data-n="1" data-col="0"><b>Projects</b></li>
+      <li data-ctl="s2" data-n="2" data-col="0"><b>Global settings</b><p>Launch, FW Play, Low Octave, Speech, popup size. The last row: Exit</p></li>
+      <li data-ctl="s3" data-n="3" data-col="0"><b>Track settings</b><p>Channel, Rate, Feel, Quantize. On a kit track: Export Samples</p></li>
+      <li data-ctl="s4" data-n="4" data-col="1"><b>The <a href="#km-steploop">Step Looper</a></b><p>On / off</p></li>
+      <li data-ctl="s5" data-n="5" data-col="0"><b>Tempo</b><p>Each press is a tap</p></li>
+      <li data-ctl="s6" data-n="6" data-col="1"><b>Metronome on / off</b></li>
+      <li data-ctl="s7" data-n="7" data-col="0"><b>Groove</b></li>
+      <li data-ctl="s8" data-n="8" data-col="0"><b>Layout</b><p>The jog's turn changes it. In the kit: the right pads' mode</p></li>
+      <li data-ctl="s9" data-n="9" data-col="0"><b>Keys and Scales</b></li>
+      <li data-ctl="s10" data-n="10" data-col="0"><b>Velocity</b></li>
+      <li data-ctl="s11" data-n="11" data-col="0"><b>Arp</b><p>Click: open. Hold: on / off</p></li>
+      <li data-ctl="s14" data-n="14" data-col="1"><b>New clip</b></li>
+      <li data-ctl="s15" data-n="15" data-col="1"><b>Double the loop</b></li>
+      <li data-ctl="s16" data-n="16" data-col="1"><b>Quantize the clip</b></li>
+      <li data-ctl="shift t4" data-n="+" data-col="8"><b>Shift, or Track 4 held</b><p>Double tap Shift: it stays on</p></li>
+    </ol>
+    <p class="km-note">Blue opens a menu: the jog selects a line, its click edits it. Green acts at once. In a menu the
+      pads and steps keep playing. Also: Shift + Track 1 to 3: its track settings. Shift + Play: every clip from its
+      start. Shift + Record: record settings.</p>
+  </figure>
+
+  <figure class="km panel" id="km-back" data-tab="BACK HELD" data-oled="Bar 1|BACK +">
+    <div class="km-head"><h4>Back held</h4><p>Hold Back, then press one of these. A quick click on Back just closes one layer.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="back" data-col="8"><b>Hold Back</b></li>
+      <li data-ctl="left" data-col="0"><b>+ Left: bar 1</b><p>In session view: track 1</p></li>
+      <li data-ctl="up" data-col="1"><b>+ Plus: scene 1</b><p>In session view</p></li>
+      <li data-ctl="loop" data-col="2"><b>+ Loop: the loop is the whole clip</b></li>
+      <li data-ctl="play" data-col="3"><b>+ Play: back to bar 1</b><p>Where Play is the firmware's: the Move's Play</p></li>
+      <li data-ctl="menu" data-col="4"><b>+ Menu: session view</b><p>From anywhere</p></li>
+      <li data-ctl="sample" data-col="5"><b>+ Sample: the sampler</b><p>From anywhere, its source as it was</p></li>
+      <li data-ctl="delete" data-col="9"><b>+ Delete: close everything</b><p>Every open menu and latch</p></li>
+    </ol>
+  </figure>
+
+  <h3 class="km-group" id="k-play">Play and sequence</h3>
+  <figure class="km panel" id="km-fm1" data-tab="FM-1 LAYOUT" data-oled="ChoralRoot|SLOT 1 · FM-1">
+    <div class="km-head"><h4>The FM-1 layout</h4><p>The Move is the FM-1's panel. Track held + pad 1.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="pads"><b>Pads: the FM-1's keys</b><p>Two octaves as two piano rows, the lower at the bottom (Low Octave in Global settings), with velocity and pressure</p></li>
+      <li data-ctl="k1-3"><b>Knobs 1, 2, 3</b><p>SELECT, PRESET, ALGO</p></li>
+      <li data-ctl="k5-8"><b>Knobs 5 to 8</b><p>The FM-1's four knobs. Touch one: its name and value, from the firmware</p></li>
+      <li data-ctl="jog"><b>Jog</b>
+        <p><em>Turn</em> SELECT</p>
+        <p><em>Click</em> it turns PRESET or ALGO instead</p></li>
+      <li data-ctl="capture sample loop mute delete copy undo shift"><b>The buttons are the FM-1's</b>
+        <p>Capture FX · Sample SEL · Loop ARP · Mute ENV · Delete LFO · Copy EDIT · Undo SAVE · Shift GLO</p>
+        <p><em>Hold one</em> the screen says what it does now</p></li>
+      <li data-ctl="menu play rec left right"><b>And these</b>
+        <p>Menu HOME · Play PLAY · Record REC · Left OCT- · Right OCT+</p></li>
+      <li data-ctl="up down"><b>Plus / minus</b>
+        <p><em>Plus</em> the FM-1's SEQ</p></li>
+      <li data-ctl="vol"><b>Volume: MASTER</b></li>
+    </ol>
+    <p class="km-note">Shift is the firmware's GLO here, so the Move's shortcuts are on a held Track instead: Track 4
+      held + a step, Track 1 to 3 held + Menu for session view.</p>
+  </figure>
+
+  <figure class="km panel" id="km-seq" data-tab="A NOTE LAYOUT" data-oled="Track 1|TRIG · BAR 1/4">
+    <div class="km-head"><h4>The sequencer</h4><p>Scale, Chroma, Drum or Octave: the track view of the selected track.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="pads"><b>Pads: play the track</b>
+        <p><em>Hold notes + a step</em> the step gets exactly those notes</p></li>
+      <li data-ctl="steps"><b>Steps: the clip</b>
+        <p><em>Tap</em> a note on, or off</p>
+        <p><em>Hold</em> edit it: <a href="#km-step">a step held</a></p></li>
+      <li data-ctl="jog"><b>Jog: the knob pages</b><p>TRIG, FM-1, ENGINE, CC 1 to 4: <a href="#km-pages">knob pages</a></p></li>
+      <li data-ctl="knobs"><b>Knobs: the page's eight</b></li>
+      <li data-ctl="left right up down"><b>Arrows</b>
+        <p><em>Left / right</em> the bar shown. Right past the end: a new bar</p>
+        <p><em>Plus / minus</em> the pads' octave</p></li>
+      <li data-ctl="loop"><b>Loop</b>
+        <p><em>Click or hold</em> the steps are the bars, the jog the loop's length</p>
+        <p><em>Double click a bar</em> loop it alone. Hold one + another: the range</p>
+        <p><em>Shift + Loop</em> Fill</p></li>
+      <li data-ctl="copy delete"><b>Copy and Delete</b>
+        <p><em>Hold + a step</em> copy, paste, cut</p>
+        <p><em>Delete + Play</em> clear the clip</p></li>
+      <li data-ctl="mute"><b>Mute</b><p><em>Click or hold, + a step</em> mute that track</p></li>
+      <li data-ctl="rec capture undo"><b>Record, Capture, Undo</b>
+        <p>Record what you play; Capture what you just played; Undo, and Shift + Undo to redo</p></li>
+      <li data-ctl="menu play"><b>Menu: session view. Play: go</b></li>
+    </ol>
+  </figure>
+
+  <figure class="km panel" id="km-pages" data-tab="THE JOG IN A NOTE LAYOUT" data-oled="Chord VA|ENGINE · FILTER">
+    <div class="km-head"><h4>The knob pages</h4><p>Turn the jog: TRIG › FM-1 › ENGINE › CC 1 to 4. Each track keeps its page.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="jog"><b>Jog: choose the page</b></li>
+      <li data-ctl="knobs" data-col="1"><b>TRIG</b>
+        <p>Knobs 1 to 7: Micro, Ratchet, Chance, Condition, Function, Amount, Length. For a held step, or every step</p></li>
+      <li data-ctl="k1-3 k5-8" data-col="2"><b>FM-1: the firmware's own knobs</b>
+        <p><em>Jog click</em> Knobs + Keys: the steps and buttons are the firmware's too, the jog turns its SELECT. Pads stay notes</p>
+        <p><em>Shift + jog click</em> the jog turns SELECT, PRESET or ALGO</p>
+        <p><em>Shift + a knob</em> the firmware's shifted turn</p></li>
+      <li data-ctl="back" data-col="2"><b>Back: out of Knobs + Keys</b>
+        <p>So does a jog click, or changing track</p></li>
+      <li data-ctl="back play" data-col="5"><b>Back + Play: the Move's Play</b>
+        <p>In Knobs + Keys, Play alone is the firmware's</p></li>
+      <li data-ctl="knobs jog" data-col="3"><b>ENGINE: the firmware's sound</b>
+        <p>Its parameters by name and value (ChoralRoot 0.46). Shift: fine</p>
+        <p><em>Jog click</em> the list of pages: OSC, Filter, Envelopes, LFOs… Turn, then click or Back</p></li>
+      <li data-ctl="knobs" data-col="4"><b>CC 1 to 4</b>
+        <p>Eight MIDI CCs a bank, on the track's channel. Hold a step and turn: a lock on that step</p></li>
+    </ol>
+  </figure>
+
+  <figure class="km panel" id="km-step" data-tab="A STEP HELD" data-oled="Step 5|LENGTH 1/16">
+    <div class="km-head"><h4>A step held</h4><p>Hold a step in the sequencer: everything edits that step.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="s5" data-col="8"><b>Hold a step</b><p>It plays once, so you hear it</p></li>
+      <li data-ctl="pads" data-col="0"><b>Pads: its notes</b><p>Add or remove, up to eight</p></li>
+      <li data-ctl="vol" data-col="2"><b>Volume: velocity</b></li>
+      <li data-ctl="jog" data-col="1"><b>Jog: length</b><p>Shift: whole steps</p></li>
+      <li data-ctl="left right" data-col="3"><b>Left / right: nudge</b><p>Micro timing</p></li>
+      <li data-ctl="up down" data-col="4"><b>Plus / minus: transpose</b><p>Shift: an octave</p></li>
+      <li data-ctl="knobs" data-col="5"><b>Knobs: this step only</b><p>TRIG page: its chance, condition, ratchet… CC pages: a lock</p></li>
+      <li data-ctl="s8" data-col="6"><b>A later step: stretch the note to it</b></li>
+    </ol>
+  </figure>
+
+  <figure class="km panel" id="km-session" data-tab="SESSION VIEW" data-oled="Session|SCENES 1-4">
+    <div class="km-head"><h4>Session view</h4><p>Menu in a note layout, or Back + Menu anywhere. Menu leaves.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="col1-7"><b>Columns 1 to 7: the clips</b>
+        <p><em>Press</em> plays at the next bar. Green: playing. Flashing: waiting</p>
+        <p><em>Double click</em> now. On the playing clip: stop now</p>
+        <p><em>Empty slot</em> selects it and stops the track. Shift: select only</p></li>
+      <li data-ctl="col8"><b>Column 8: the scenes</b>
+        <p><em>Press</em> plays the row, also from stop</p>
+        <p><em>Shift + scene</em> stop</p></li>
+      <li data-ctl="s1 s3 s5 s7 s9 s11 s13"><b>Odd steps: select the track above</b>
+        <p><em>Hold</em> knob 1 Launch, knob 2 After, volume its level</p></li>
+      <li data-ctl="s2 s4 s6 s8 s10 s12 s14" data-col="9"><b>Even steps: stop that track</b></li>
+      <li data-ctl="s16" data-col="8"><b>Step 16: stop every clip</b></li>
+      <li data-ctl="copy delete" data-col="4"><b>Copy and Delete</b>
+        <p><em>Hold + a clip</em> copy, then paste on another; cut</p>
+        <p><em>Hold + a scene</em> the same for a row</p>
+        <p><em>Delete + Play</em> clear the clip</p></li>
+      <li data-ctl="left right" data-col="6"><b>Left / right: more tracks</b><p>Shift: a page</p></li>
+      <li data-ctl="t1-3" data-col="2"><b>Track 1, 2, 3</b>
+        <p><em>Tap</em> that firmware plays</p>
+        <p><em>Hold</em> a column's pad sends its track to that firmware, or not</p></li>
+    </ol>
+    <p class="km-note">A column has its firmware's colour; grey has none. When clips start is Launch in Global
+      settings: at once, a beat, a bar, more.</p>
+  </figure>
+
+  <figure class="km panel" id="km-arp" data-tab="SHIFT + STEP 11" data-oled="Arp On|RATE 1/16">
+    <div class="km-head"><h4>The arp</h4><p>Each track has its own. It plays the pads and the clip's notes.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="shift s11" data-col="8"><b>Shift + step 11</b>
+        <p><em>Click</em> open the arp</p>
+        <p><em>Hold</em> on / off, without opening</p></li>
+      <li data-ctl="jog" data-col="1"><b>Jog</b>
+        <p><em>Turn</em> its pages: the arp, the Mod lane, the Transpose lane</p>
+        <p><em>Click</em> arp on / off. On a lane: a random pattern</p></li>
+      <li data-ctl="knobs" data-col="0"><b>Knobs</b>
+        <p>Pattern, Rate, Range and more. Touch one: its name and value on top</p>
+        <p><em>On a lane</em> knob 1 what the step does, 2 length, 3 reset</p></li>
+      <li data-ctl="steps" data-col="3"><b>Steps, on a lane: its 16 steps</b>
+        <p><em>Hold one</em> the pads choose its function or semitones</p>
+        <p><em>Step 1 + a step</em> the lane's length</p></li>
+      <li data-ctl="delete jog" data-col="9"><b>Delete + jog click: defaults</b></li>
+      <li data-ctl="menu" data-col="4"><b>Menu</b><p>Track view or session view, under the open arp</p></li>
+      <li data-ctl="back" data-col="6"><b>Back: close</b></li>
+    </ol>
+  </figure>
+
+  <h3 class="km-group" id="k-load">Choose and save</h3>
+  <figure class="km panel" id="km-fw" data-tab="TRACK 1, 2 OR 3 DOUBLE TAPPED" data-oled="Felucca|ALL · BANK 1">
+    <div class="km-head"><h4>The firmware list</h4><p>Double tap Track 1, 2 or 3 to choose its firmware.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="pads"><b>Pads: the firmwares</b>
+        <p><em>Tap</em> pick one</p>
+        <p><em>Double tap</em> load it</p></li>
+      <li data-ctl="jog"><b>Jog</b>
+        <p><em>Click</em> load the picked one (the catalog: download first)</p>
+        <p><em>Click, nothing picked</em> firmwares ↔ <a href="#km-inst">Schwung instruments</a>. The list used last comes back</p>
+        <p><em>Turn</em> its info</p></li>
+      <li data-ctl="left right"><b>Left / right: banks</b></li>
+      <li data-ctl="s1 s2"><b>Steps 1, 2: Favorites, All</b></li>
+      <li data-ctl="s3-7"><b>Steps 3 to 7: categories</b></li>
+      <li data-ctl="s8-12 s14-15"><b>Steps 8 to 15: tags</b></li>
+      <li data-ctl="s13"><b>Step 13: Random</b><p>A firmware from the list you are in</p></li>
+      <li data-ctl="s16"><b>Step 16: Fantasy</b><p>Firmwares made for RemoteFM1</p></li>
+      <li data-ctl="mute sample delete loop" data-col="8"><b>Buttons</b>
+        <p><em>Mute</em> the catalog: everything you can download. There step 1: updates, step 2: not installed</p>
+        <p><em>Sample</em> favorite</p>
+        <p><em>Delete</em> unload the slot</p>
+        <p><em>Loop</em> the firmware's States</p></li>
+      <li data-ctl="back"><b>Back: out</b></li>
+    </ol>
+  </figure>
+
+  <figure class="km panel" id="km-inst" data-tab="THE FIRMWARE LIST · JOG CLICK" data-oled="Braids|INSTRUMENT">
+    <div class="km-head"><h4>Schwung instruments</h4><p>Those installed on your Move, on Track 1, 2 or 3 in place of a firmware.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="t1-3" data-col="8"><b>Double tap Track 1, 2 or 3</b><p>The list used last: firmwares or instruments</p></li>
+      <li data-ctl="jog" data-col="1"><b>Jog, in the list</b>
+        <p><em>Click, nothing picked</em> the other list</p>
+        <p><em>Click, one picked</em> load it</p></li>
+      <li data-ctl="pads" data-col="0"><b>Pads, in the list: the instruments</b>
+        <p><em>Tap</em> pick one. <em>Double tap</em> load it</p>
+        <p><em>Loaded</em> it plays in Scale, Chroma, Drum or Octave. It has no FM-1 layout</p></li>
+      <li data-ctl="jog" data-col="2"><b>Jog, playing: its knob pages</b><p>After TRIG, before the CC banks</p></li>
+      <li data-ctl="knobs" data-col="5"><b>Knobs: the page's eight</b><p>Shift: fine, on a wide range</p></li>
+      <li data-ctl="steps knobs" data-col="3"><b>A step held + a knob: a lock</b>
+        <p>That value on that step only: a padlock. Tracks 1 to 12. Not presets, octave or hold, among others: a dotted line</p></li>
+    </ol>
+    <p class="km-note">The Mixer, Routing, sampler, looper, States and projects work as for a firmware. Over 60% of a
+      processor core for 2 seconds: Too busy, and it is taken out, its sound kept. Surge XT and Hera may be too heavy.
+      One that crashes or hangs when it is tested is refused (MrHyde is one). Line In is not listed. At most 16 knob
+      pages. The web page does not load instruments.</p>
+  </figure>
+
+  <figure class="km panel" id="km-states" data-tab="TRACK HELD + PAD 7" data-oled="ChoralRoot|STATES · PROJECT">
+    <div class="km-head"><h4>States</h4><p>A state is the firmware exactly as it was. 32 for each firmware.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="p11" data-col="8"><b>Pad 1: this project's sound</b>
+        <p>Saved as you play. <em>Click</em> save now</p></li>
+      <li data-ctl="p12-8 row2 row3 row4" data-col="0"><b>Pads 2 to 32: the library</b>
+        <p>Shared by every project. Playing never changes one</p>
+        <p><em>A stored pad</em> load it into the project</p>
+        <p><em>An empty pad</em> store the sound you have</p></li>
+      <li data-ctl="delete" data-col="9"><b>Delete</b>
+        <p><em>Pad held + Delete</em> reset that state</p>
+        <p><em>Delete + a pad</em> cut it</p></li>
+      <li data-ctl="copy" data-col="4"><b>Copy</b>
+        <p><em>Copy + a pad</em> copy; then Copy + another pad: paste</p></li>
+      <li data-ctl="s14" data-col="1"><b>Step 14: New</b><p>The firmware as first installed</p></li>
+      <li data-ctl="undo" data-col="3"><b>Undo</b><p>The sound before the last load, paste or New</p></li>
+      <li data-ctl="back" data-col="6"><b>Back: leave</b></li>
+    </ol>
+  </figure>
+
+  <figure class="km panel" id="km-projects" data-tab="TRACK 4 DOUBLE TAPPED" data-oled="Project 17|3 FIRMWARES">
+    <div class="km-head"><h4>Projects</h4><p>32 projects. Each keeps its three firmwares, their sounds and every clip.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="pads"><b>Pads: the projects</b>
+        <p><em>Click</em> open it. The open one is white: a click saves it now</p>
+        <p><em>Hold</em> its info</p>
+        <p><em>An empty pad</em> a new project</p></li>
+      <li data-ctl="s13"><b>Step 13: Random</b><p>A new project in an empty slot: three random firmwares, a random key</p></li>
+      <li data-ctl="copy" data-col="4"><b>Copy</b><p><em>Copy + a project, then an empty pad</em> a copy to vary</p></li>
+      <li data-ctl="delete" data-col="9"><b>Delete</b><p><em>Delete + a project</em> cut it</p></li>
+      <li data-ctl="undo" data-col="3"><b>Undo: bring it back</b></li>
+      <li data-ctl="k1" data-col="5"><b>Knob 1: colour</b><p>While a project's pad is held</p></li>
+      <li data-ctl="t1-4" data-col="6"><b>A Track: leave</b></li>
+    </ol>
+  </figure>
+
+  <h3 class="km-group" id="k-track4">Track 4</h3>
+  <figure class="km panel" id="km-mixer" data-tab="TRACK 4 · MIXER" data-oled="Mixer|LEVEL">
+    <div class="km-head"><h4>The Mixer</h4><p>Five tracks with live meters: Track 1, 2, 3, the Kit and the Loops. Tap
+      Track 4, or hold it + pad 1.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="k1-5" data-col="0"><b>Knobs 1 to 5: the five tracks</b>
+        <p>What you pick below, for 1, 2, 3, the Kit and the Loops. Touch one to see its value</p></li>
+      <li data-ctl="col1-5" data-col="5"><b>Columns 1 to 5: their lights</b><p>The value each knob sets, in its track's colour. The meters are on the screen</p></li>
+      <li data-ctl="p16 p17" data-col="4"><b>Top row: Level, Pan</b></li>
+      <li data-ctl="p26-8" data-col="2"><b>Second row: Send 1, 2, 3</b><p>To the three audio effects</p></li>
+      <li data-ctl="jog" data-col="1"><b>Jog: Level, Pan, Send 1 to 3</b><p>The same choice, on the turn</p></li>
+      <li data-ctl="play" data-col="6"><b>Play</b><p><em>Shift + Play</em> every clip from its start</p></li>
+      <li data-ctl="vol" data-col="8"><b>Volume: the master</b>
+        <p><em>Track 1, 2, 3 or 4 held</em> that firmware's level, or the kit's. The meters do not move with the master</p></li>
+      <li data-ctl="t4" data-col="9"><b>Track 4: on to Routing</b></li>
+    </ol>
+    <p class="km-note">A level is in dB: 100 is 0 dB. A mark each side of a meter is that track's level; with Pan or a
+      send picked, its value is under the meter.</p>
+  </figure>
+
+  <figure class="km panel" id="km-routing" data-tab="TRACK 4 · ROUTING" data-oled="Routing|SLOT 1">
+    <div class="km-head"><h4>Routing</h4><p>Your Schwung effects, and what goes where. Tap Track 4 again from the
+      Mixer, or hold it + pad 2.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="p11 p21 p31" data-col="3"><b>Column 1: MIDI effects 1 to 3</b>
+        <p><em>Steps</em> the one track it works on. The same step again: all</p></li>
+      <li data-ctl="p13 p23 p33" data-col="2"><b>Column 3: Track 1, 2, 3</b>
+        <p><em>Steps</em> the tracks that play it</p>
+        <p><em>Knobs 1 to 5</em> level, pan, sends 1 to 3</p></li>
+      <li data-ctl="p43" data-col="5"><b>Under them: the Kit</b>
+        <p><em>Steps 13 to 16</em> its tracks. <em>Knobs 1 to 5</em> as above</p></li>
+      <li data-ctl="p15 p25 p35" data-col="0"><b>Column 5: audio effects 1 to 3</b><p>What sends 1 to 3 go to</p></li>
+      <li data-ctl="p48" data-col="4"><b>Bottom right: Out, the Move's MIDI out</b>
+        <p><em>A slot's pad of column 3 held + Out</em> its MIDI goes there, or no longer</p>
+        <p><em>+ another slot's pad</em> its MIDI goes to that slot</p></li>
+      <li data-ctl="jog" data-col="1"><b>Jog</b>
+        <p><em>An effect's pad held, turn</em> choose a module; let go to load it</p>
+        <p><em>Click</em> the effect's knob pages. Turn: the next page</p></li>
+      <li data-ctl="knobs" data-col="7"><b>Knobs, on an effect: its page's settings</b></li>
+      <li data-ctl="delete" data-col="9"><b>Delete + an effect's pad: empty it</b></li>
+      <li data-ctl="play" data-col="6"><b>Play</b><p><em>Shift + Play</em> every clip from its start</p></li>
+      <li data-ctl="back" data-col="8"><b>Back: out of the knob pages</b></li>
+    </ol>
+    <p class="km-note">A MIDI route that would come back to where it started is refused: Loop. Effects are the Schwung
+      modules installed on your Move.</p>
+  </figure>
+
+  <figure class="km panel" id="km-kit" data-tab="TRACK 4 · KIT" data-oled="Kit|PAD SAMPLE · 1">
+    <div class="km-head"><h4>The kit</h4><p>16 sampled pads on tracks 13 to 16, a row a track. Tap Track 4 round
+      Mixer, Routing, Kit, or hold Track 4 + pad 3.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="col1-4" data-col="0"><b>Left pads: the kit</b>
+        <p>Pad 1 bottom left. <em>Press</em> play and choose the pad. <em>Shift + pad</em> choose it silently</p></li>
+      <li data-ctl="col5-8" data-col="1"><b>Right pads: the chosen pad</b>
+        <p>Pitches, In Key, Chromatic, In Key 4ths, or Chop: the sound in 16 chops; hold two to loop between them</p></li>
+      <li data-ctl="jog" data-col="2"><b>Jog</b>
+        <p><em>Turn</em> the pages: Sample Kit, Pad Sample, Pad Sample 2, Trig, Warp, Filter, Pad Mix, Kit Mix</p>
+        <p><em>Click</em> Files, on the chosen pad's sound: My Samples and the Move Library. On Sample Kit or Kit Mix: Load, Save</p>
+        <p><em>A step held</em> its length. Shift: whole steps</p></li>
+      <li data-ctl="left right" data-col="3"><b>Left / Right: a held step's timing</b><p>Shift: finer</p></li>
+      <li data-ctl="up down" data-col="4"><b>Up / Down: the right pads' octave</b></li>
+      <li data-ctl="knobs" data-col="5"><b>Knobs: the page's settings</b>
+        <p>Touch one to see its value. Shift: fine</p>
+        <p><em>A step held</em> a lock on that hit: the padlock shows top right</p></li>
+      <li data-ctl="vol" data-col="6"><b>Volume</b>
+        <p><em>A step held</em> its velocity, not the master</p>
+        <p><em>Track 4 held</em> the kit's level. <em>A pad held</em> that pad's</p></li>
+      <li data-ctl="copy jog" data-col="7"><b>Copy held: Copy, Mix, Join</b>
+        <p>Turn the jog for the mode, press the source pad, then each target: done at once. Each press starts on Copy</p></li>
+      <li data-ctl="delete" data-col="9"><b>Delete</b>
+        <p><em>+ a pad</em> its steps, then its sound</p>
+        <p><em>+ touch a knob</em> that knob's locks of the pad. On Sample Kit, Kit Mix: every pad's</p>
+        <p><em>A step held, touch a knob, Delete</em> that step's lock</p>
+        <p><em>+ Play</em> the pad's steps. On Sample Kit, Kit Mix: all 16 pads'</p></li>
+      <li data-ctl="sample" data-col="8"><b>Sample, then a pad: record into it</b>
+        <p><em>Tap the pad</em> until the next pad or Sample. <em>Hold it</em> until you let go. Or a pad held + Sample</p>
+        <p><em>Armed</em> the jog or knob 1 sets its Source</p></li>
+      <li data-ctl="shift s3" data-col="0"><b>Shift + step 3: Export Samples</b>
+        <p>The last row: the pads' sounds into a new folder of My Samples, a file a pad (<code>01 Kick.wav</code>)</p></li>
+      <li data-ctl="shift s8" data-col="1"><b>Shift + step 8: Layout</b><p>The right pads' mode, on the jog's turn</p></li>
+    </ol>
+    <p class="km-note">A tapped step is a plain hit: a step long, chance 100, no locks. A lock on a step without a hit is
+      a ghost trigger: it changes the pad's sound there without playing it. Undo brings back what Delete cleared. A
+      sample plays only from its pad or the sequence, through the kit's mix, its sends and the volume knob.</p>
+  </figure>
+
+  <figure class="km panel" id="km-looper" data-tab="TRACK 4 · LOOPER" data-oled="Looper|4 LANES">
+    <div class="km-head"><h4>The looper</h4><p>Audio loops in session view's shape: columns are lanes, rows are scenes.
+      Tap Track 4 round Mixer, Routing, Kit, Looper, or hold Track 4 + pad 4.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="col1-4" data-col="0"><b>Columns 1 to 4: the lanes' loops</b>
+        <p><em>Tap</em> it plays at the next bar (Launch in Global settings); a playing one plays on</p>
+        <p><em>Double tap</em> a stopped one now; a playing one stops now</p>
+        <p><em>An empty pad</em> the lane stops. <em>Shift + a pad</em> pick it silently</p></li>
+      <li data-ctl="col8" data-col="1"><b>Column 8: the scenes</b>
+        <p><em>Tap</em> every lane plays that row; double: now</p>
+        <p><em>Shift</em> its loops stop. <em>Delete</em> emptied. <em>Copy + it, then another</em> copied</p></li>
+      <li data-ctl="sample" data-col="9"><b>Sample: record</b>
+        <p><em>Then a pad</em> it records from the next bar, over what is there</p>
+        <p><em>Again, or the red pad</em> it ends at the next bar and plays at once</p>
+        <p><em>A pad held + Sample</em> record over it</p></li>
+      <li data-ctl="jog" data-col="2"><b>Jog</b>
+        <p><em>Turn</em> the pages: Loops, Loop, Warp, Record, Loop Mix, Looper Mix</p>
+        <p><em>Click</em> Files: Takes, My Samples and the Move Library, for the picked slot</p></li>
+      <li data-ctl="knobs" data-col="5"><b>Knobs: the page's settings</b>
+        <p><em>Record</em> Source, Length, Count-in, In Level, Monitor, Step Looper</p>
+        <p><em>Warp</em> Off, Repitch, Grains or Beats; Steps; Pitch</p></li>
+      <li data-ctl="vol" data-col="6"><b>Volume</b>
+        <p><em>A loop held</em> its level. <em>Track 4 held</em> the Loops strip</p></li>
+      <li data-ctl="up down left right" data-col="3"><b>Arrows</b>
+        <p><em>Plus / minus</em> scenes 1 to 4, 5 to 8. <em>Left / right</em> a lane</p></li>
+      <li data-ctl="copy delete mute undo" data-col="4"><b>Copy, Delete, Mute, Undo</b>
+        <p><em>Copy + a loop, then pads</em> copies. <em>Delete or Mute + a loop</em>. Undo: one step</p></li>
+      <li data-ctl="steps" data-col="7"><b>Steps: four keys a lane</b><p>As in the <a href="#km-steploop">Step Looper</a></p></li>
+    </ol>
+    <p class="km-note">A press up to a 16th after a bar still counts for it. Loops are kept with the project. A sampler
+      take can come here too: its To Looper, then a pad.</p>
+  </figure>
+
+  <figure class="km panel" id="km-steploop" data-tab="SHIFT + STEP 4" data-oled="Lane 1|PLAY 2/4">
+    <div class="km-head"><h4>The Step Looper</h4><p>The looper on the steps, over any view. The same four keys for each
+      lane: steps 1 to 4, 5 to 8, 9 to 12, 13 to 16. Shown here for lane 1.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="shift s4" data-n="+" data-col="8"><b>Shift + step 4: on / off</b><p>In the FM-1 layout, Track 4 held + step 4. Off when a project opens</p></li>
+      <li data-ctl="s1" data-n="1" data-col="9"><b>Key 1: record, play, overdub</b>
+        <p><em>Press</em> record, then play, then overdub on / off. Stopped: play</p>
+        <p><em>Hold 1 s</em> undo; again: redo</p></li>
+      <li data-ctl="s2" data-n="2" data-col="0"><b>Key 2: stop</b>
+        <p><em>Again</em> now. <em>Recording</em> kept, not playing</p>
+        <p><em>Hold 2 s</em> clear</p></li>
+      <li data-ctl="s3" data-n="3" data-col="2"><b>Key 3: replace</b><p>Records the loop's own bars, then plays them</p></li>
+      <li data-ctl="s4" data-n="4" data-col="1"><b>Key 4: the next empty slot</b><p>Key 1 pulses red: it records there</p></li>
+      <li data-ctl="s5-16" data-n="·" data-col="7"><b>Steps 5 to 16: lanes 2, 3 and 4</b><p>The same keys, in each lane's colour</p></li>
+      <li data-ctl="vol" data-n="V" data-col="6"><b>A key held + volume: the lane's level</b></li>
+    </ol>
+    <p class="km-note">Playing: the key of its quarter is bright. Recording: red keys fill bar by bar. Overdubbing: red
+      keys with the lane's colour moving through them. Press a key and the screen shows the lane's state and what each
+      key does; while you wait, record or overdub a thin strip stays.</p>
+  </figure>
+
+  <h3 class="km-group" id="k-record">Record</h3>
+  <figure class="km panel" id="km-sampler" data-tab="SAMPLE" data-oled="Sampler|MASTER · BARS">
+    <div class="km-head"><h4>The sampler</h4><p>Records what the Move plays. It stays open while you play: the pads, steps and knobs work under it.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="sample" data-col="8"><b>Sample</b>
+        <p><em>Closed</em> open the sampler. In the Kit and the Looper Sample arms a pad: use <kbd>Back</kbd> + Sample</p>
+        <p><em>In the Record tab</em> record: start, arm or end a take</p>
+        <p><em>In Takes, Tools, Trim</em> play the take you are on</p></li>
+      <li data-ctl="t1-3 sample" data-col="0"><b>Track 1, 2, 3 held + Sample</b>
+        <p>Open it with that firmware as the source. In the FM-1 layout this is the way in</p></li>
+      <li data-ctl="t4 sample" data-col="4"><b>Track 4 held + Sample</b><p>Open it with the master as the source</p></li>
+      <li data-ctl="jog" data-col="1"><b>Jog</b>
+        <p><em>Turn</em> the settings: Source, Mode, Length, Threshold, Input level, Count-in</p>
+        <p><em>Click</em> change the chosen one, click again when done</p>
+        <p><em>Up past the first row</em> the tabs: click, turn, click. Record, Takes, Tools</p></li>
+      <li data-ctl="play" data-col="2"><b>Play</b><p>Bars armed while stopped: Play starts the take on the bar</p></li>
+      <li data-ctl="back" data-col="6"><b>Back</b>
+        <p><em>In the Record tab</em> close the sampler. A running take goes on; Sample brings it back and ends it</p>
+        <p><em>In Takes and Tools</em> the tabs first, then close</p></li>
+    </ol>
+    <p class="km-note">Takes go to <code>Samples/RemoteFM1</code> in the Move's library, a folder a day. A stems take is
+      a folder of its own. The page's Sampler window does all of this from a phone or a computer.</p>
+  </figure>
+
+  <figure class="km panel" id="km-takes" data-tab="TAKES · TRIM" data-oled="Trim|1.84 s">
+    <div class="km-head"><h4>Takes and Trim</h4><p>The Takes tab: everything you recorded, the newest on top.</p></div>
+    <div class="km-dev"><div class="move km-move"></div></div>
+    <ol class="km-keys">
+      <li data-ctl="jog" data-col="1"><b>Jog</b>
+        <p><em>Turn</em> choose a take</p>
+        <p><em>Click</em> its actions: Play, Trim, Normalize, Reverse, Fade In, Fade Out, Delete</p></li>
+      <li data-ctl="sample" data-col="8"><b>Sample: play the take</b><p>Again: stop. In Trim: the part you keep</p></li>
+      <li data-ctl="delete jog" data-col="9"><b>Delete held + jog click</b><p>Delete the chosen take</p></li>
+      <li data-ctl="undo" data-col="3"><b>Undo</b><p>One step: a deleted or edited take comes back</p></li>
+      <li data-ctl="k1 k2" data-col="0"><b>In Trim: knobs 1 and 2</b>
+        <p><em>Knob 1</em> the start. <em>Knob 2</em> the end. The view zooms in while one moves</p>
+        <p>The jog stays on Play: click to hear the part you keep, then turn to the tick and click to cut</p></li>
+      <li data-ctl="shift" data-col="2"><b>In Trim: Shift held</b><p>Fine steps</p></li>
+      <li data-ctl="back" data-col="6"><b>Back</b><p>One level back: Trim, the take's actions, the list, the tabs, out</p></li>
+    </ol>
+    <p class="km-note">After a Capture its take plays by itself. After a Manual or Threshold take Trim comes up.</p>
+  </figure>
+</section>
+</div>
+</main>
+
+<footer class="foot">
+  <p>RemoteFM1 for Move · <a href="../">Set-up page</a> ·
+    <a href="https://github.com/Quixotic7/remoteFM14Move" target="_blank" rel="noopener">RemoteFM1 on the Move</a> ·
+    <a href="https://github.com/Quixotic7/remoteFM14Move/issues" target="_blank" rel="noopener">Report a problem</a> ·
+    <a href="https://schwung.dev" target="_blank" rel="noopener">Schwung</a></p>
+  <p class="fine">Ableton and Move are trademarks of Ableton AG; M-VAVE and FM-1 are M-VAVE's. Named here only to say what
+    these tools work with. Fonts: Jersey 10, DM Sans, DM Mono (SIL Open Font License).</p>
+</footer>
+<script src="guide.js"></script>
+</body>
+</html>

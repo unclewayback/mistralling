@@ -1,0 +1,240 @@
+{
+  "about": "The RemoteFM1 releases the web installer offers, newest first (index.html installs the first). sha256 is the default package's (firmware/remote-X.Y.Z.fwsc), as firmware/SHA256SUMS lists it; usbOnly, when there, is the release's second package (no Bluetooth), which the page offers as a choice. identity is what the package installs as (the page checks it). test_installer.mjs checks that this list, SHA256SUMS and the files agree, and the page checks the SHA-256 again in the browser before any write.",
+  "repo": "https://github.com/Quixotic7/RemoteFM1",
+  "releases": [
+    {
+      "version": "0.4.1",
+      "date": "2026-12-05",
+      "tag": "v0.4.1",
+      "identity": "FM-1_72000401",
+      "license": "MPL-2.0",
+      "sha256": "0e1d4929f31117d38fa9648f0156476ce09a8db867ea97797ba35a81ae13bae2",
+      "usbOnly": {
+        "file": "remote-usb-0.4.1.fwsc",
+        "sha256": "b19f5c2c7cbe3898a1fdd4842c4145938a1c878842a588002fbf39ccfeab8587"
+      },
+      "wifi": {
+        "file": "remote-wifi-0.4.1.fwsc",
+        "sha256": "3720ac557369268a3f6d73fae2b0bf249c64e85c86b3705a54d4dadf206657c0",
+        "identity": "FM-1_729000401"
+      },
+      "notes": [
+        "A BLUETOOTH row at the end of the settings (USB + Bluetooth package), for an FM-1 that no phone or computer finds: its state (READY, LINKED, CONNECTED, OFF, STUCK) and the name it advertises.",
+        "OCT- RESTART lets every Bluetooth link go and advertises again a second later, or starts Bluetooth when it was left off after a crash. OCT+ twice RECALIBRATE forgets the radio's saved calibration (the pairings stay); power off and on to measure it again.",
+        "Two hosts no longer fight over one FM-1: when a second app, tab or plugin takes it, the first one goes quiet and says \"FM-1 in use elsewhere\" (using it again takes the FM-1 back).",
+        "Otherwise as 0.4.0; your cartridges, loops and settings stay."
+      ]
+    },
+    {
+      "version": "0.4.0",
+      "date": "2026-11-19",
+      "tag": "v0.4.0",
+      "identity": "FM-1_72000400",
+      "license": "MPL-2.0",
+      "sha256": "27e4e4e523098c2480391636572e047f9076b96a91c77f4998a83b94bee67cbe",
+      "usbOnly": {
+        "file": "remote-usb-0.4.0.fwsc",
+        "sha256": "79fa9265c7fea7ed14cdb34366fad6b8d499f854dc0062fcddf0ade683698ce3"
+      },
+      "wifi": {
+        "file": "remote-wifi-0.4.0.fwsc",
+        "sha256": "57fd3df28390a2ff6c284e35d9863c1f59418bfac60c63be18814a64aa86864d",
+        "identity": "FM-1_729000400"
+      },
+      "notes": [
+        "RemoteFM1 Wi-Fi, a third package for an Ableton Move: the FM-1 joins your Wi-Fi and the Move uses it as its panel, no cable. Install it from remotefm1.com/move/flash/. It has Wi-Fi instead of Bluetooth and USB audio.",
+        "Wi-Fi settings on the FM-1 itself (the settings' WI-FI row): pick a network, type the password on the keys, join or forget. The Move's page can set it up too.",
+        "A new identity: the packages install as FM-1_72000400 (Wi-Fi: FM-1_729000400). Units on 0.2 to 0.3.6 (FM-1_52...) update as before.",
+        "In use, the USB + Bluetooth and USB-only packages work as 0.3.6 did; your cartridges, loops and settings stay, also when you switch between the packages."
+      ]
+    },
+    {
+      "version": "0.3.6",
+      "date": "2026-11-08",
+      "tag": "v0.3.6",
+      "identity": "FM-1_52000306",
+      "license": "MPL-2.0",
+      "sha256": "5c712b1402a31a33b2c3227f771a5603a0facf8162933e699c5d29f1c762017e",
+      "usbOnly": {
+        "file": "remote-usb-0.3.6.fwsc",
+        "sha256": "9a3ace505de2cfcc67cec3f300040315e63b0cfd16eab5cb79fc1c8e07606cf2"
+      },
+      "notes": [
+        "Sound over Bluetooth (off unless the app asks): with the player's \"Sound on the FM-1 over Bluetooth\" on, a Bluetooth session plays the firmware's sound on the FM-1 instead of sending its screen; the FM-1 shows RemoteFM1 meanwhile. Mono, about 10 kHz of treble, some hiss on quiet sounds, about a fifth of a second from a key to its sound.",
+        "Over USB nothing changes: the FM-1 is a sound output there, as before."
+      ]
+    },
+    {
+      "version": "0.3.5",
+      "date": "2026-11-08",
+      "tag": "v0.3.5",
+      "identity": "FM-1_52000305",
+      "license": "MPL-2.0",
+      "sha256": "0d687f546a6712b6da7d54b9a0f259a1c2042c6fe935adefb3267e3e0a8e2021",
+      "usbOnly": {
+        "file": "remote-usb-0.3.5.fwsc",
+        "sha256": "793b2f506b43a78c266a80e18764cc8dc8f160641d3ba64ed19dbca511bf798a"
+      },
+      "notes": [
+        "USB Host: the settings' last row (USB HOST) lets a USB MIDI keyboard or synth plug into the FM-1 itself, or a second FM-1 on a plain USB-C cable. A keyboard needs a powered hub or a powered OTG adapter. Never kept: every start-up is a normal USB device again.",
+        "MIDI clock and transport out: the standalone sends MIDI clock at its tempo, and start / stop with the looper, over USB, Bluetooth and USB Host. Nothing is sent while a clock comes in.",
+        "A computer that sleeps, or a USB cable pulled, now lets go of the notes it held."
+      ]
+    },
+    {
+      "version": "0.3.4",
+      "date": "2026-11-07",
+      "tag": "v0.3.4",
+      "identity": "FM-1_52000304",
+      "license": "MPL-2.0",
+      "sha256": "d63db3e9caffd128e464e6382a7402d93035b3210a4674cf9483f50a286d20b2",
+      "usbOnly": {
+        "file": "remote-usb-0.3.4.fwsc",
+        "sha256": "b885ec8f98af163ca58053b377f31708b972806fb8cdd642def7a171f15c3ce9"
+      },
+      "notes": [
+        "Safer saving and updating on the newer FM-1s (the M-VAVE logo printed on the front): the flash driver now waits for their flash chip to finish every erase and write.",
+        "Built on the latest fm1-base and felucca-bsp. Nothing changes in use; your cartridges, loops and settings stay."
+      ]
+    },
+    {
+      "version": "0.3.3",
+      "date": "2026-11-04",
+      "tag": "v0.3.3",
+      "identity": "FM-1_52000303",
+      "license": "MPL-2.0",
+      "sha256": "f123329b1b0b98ed0dc1085e39d2ab8368d50da4ffe410426ab3ad7688d60242",
+      "usbOnly": {
+        "file": "remote-usb-0.3.3.fwsc",
+        "sha256": "c57b0141d0d9a7fd354fb8bd0f027b4cfa5d28fcbf8ad72d4179e4f1c47c1d06"
+      },
+      "notes": [
+        "Works on the newer FM-1s (the M-VAVE logo printed on the front), whose flash chip earlier versions did not know: there they could not save or take an update.",
+        "Nothing else changes; your cartridges, loops and settings stay."
+      ]
+    },
+    {
+      "version": "0.3.2",
+      "date": "2026-11-04",
+      "tag": "v0.3.2",
+      "identity": "FM-1_52000302",
+      "license": "MPL-2.0",
+      "sha256": "f814257effa8c972d407db271bd8c40392a980a2c0d73cd206132a776e99548a",
+      "usbOnly": {
+        "file": "remote-usb-0.3.2.fwsc",
+        "sha256": "46f0e9ea218bc3a64125439a95f83b06ff31c42f3b335e56f4a4c9bfe7717ef2"
+      },
+      "notes": [
+        "The same firmware as 0.3.1, now built and signed on GitHub by The Firmware Hub's shared build workflow, so anyone can check that the package is exactly what the source builds.",
+        "It installs as FM-1_52000302; your cartridges, loops and settings from 0.3.1 stay."
+      ]
+    },
+    {
+      "version": "0.3.1",
+      "date": "2026-10-31",
+      "tag": "v0.3.1",
+      "identity": "FM-1_52000301",
+      "license": "MPL-2.0",
+      "sha256": "11680a48829ee5f4687da1148a60df192eb97e39d333ae18fd63931e3cd7e724",
+      "usbOnly": {
+        "file": "remote-usb-0.3.1.fwsc",
+        "sha256": "3d7d88535fe003dd57ba465ba552b798a23ed420e50e7c29525247d92248da12"
+      },
+      "notes": [
+        "16 user DX7 cartridges (was 3): list, replace, delete and rename them from the website or the iOS app; every upload is confirmed.",
+        "Loops are saved on the FM-1 (SAVE held) and come back after power-off. This uses the area where ChoralRoot and FIZZ keep their saves: back those up first if you go back to them.",
+        "A VELOCITY setting (hold HOME); hosts can get the keys' real velocity and pressure.",
+        "Tested on an FM-1 on 2026-10-31: both packages installed, USB audio, the DX7 render, the cartridges kept from 0.3.0."
+      ]
+    },
+    {
+      "version": "0.3.0",
+      "date": "2026-10-30",
+      "tag": "v0.3.0",
+      "identity": "FM-1_52000300",
+      "license": "MPL-2.0",
+      "sha256": "0403415f68afd8c087004ab65683378b3d52dd7669cd46fed11bdb7c923b9a9f",
+      "usbOnly": {
+        "file": "remote-usb-0.3.0.fwsc",
+        "sha256": "acde3717ef90e5f60c43c2e14636537e34feb3c95020ff0b7872e666a108c584"
+      },
+      "notes": [
+        "The FM-1 on its own: without a host it is a DX7 (Yamaha's 256 ROM voices and your own cartridges over SysEx), with velocity, scales, latch, an arp and a 16-loop looper.",
+        "A MIDI controller over USB, Bluetooth and the TRS jack: 5 banks of 4 CCs, and a REMOTE MIDI mode (GLO + FX) where every control just sends MIDI.",
+        "A host still takes it over as its panel, as in 0.2; MIDI from the TRS jack now reaches the host's firmware.",
+        "Tested on an FM-1 on 2026-10-30: playing, MIDI over USB, Bluetooth and TRS, the website with FIZZ, and USB audio."
+      ]
+    },
+    {
+      "version": "0.2.3",
+      "date": "2026-10-28",
+      "tag": "v0.2.3",
+      "identity": "FM-1_52000203",
+      "license": "MPL-2.0",
+      "sha256": "211f06f63e8ca09de2812c017db9bb229713ce8e5a102eba887031551b2b403c",
+      "usbOnly": {
+        "file": "remote-usb-0.2.3.fwsc",
+        "sha256": "e94574ee081dac596479a3de4ec0fd2aa0cea109a2692551b07037ad8eb17e4e"
+      },
+      "notes": [
+        "Recording from the FM-1 over USB works: 0.2.1 and 0.2.2 sent mostly silence to a computer recording the FM-1's USB audio input.",
+        "Playing to the FM-1 over USB, Bluetooth and the screen are unchanged from 0.2.2.",
+        "Tested on an FM-1 on 2026-10-28: a test tone played to the FM-1 and recorded back, continuous and clean."
+      ]
+    },
+    {
+      "version": "0.2.2",
+      "date": "2026-10-27",
+      "tag": "v0.2.2",
+      "identity": "FM-1_52000202",
+      "license": "MPL-2.0",
+      "sha256": "489857fcc91104cd4edf19c7c975c0e6258d311931830838e9d9e6913bb3cb89",
+      "usbOnly": {
+        "file": "remote-usb-0.2.2.fwsc",
+        "sha256": "4414f8f0b0936cb22c3fac91889e0df2cfa274d6322844edf13af5408841fc4d"
+      },
+      "notes": [
+        "Bluetooth about 6x faster: the radio now uses 2M, long link packets, 244-byte writes and a 7.5 ms interval (measured with a Mac: about 35 KB/s, was about 6).",
+        "Over Bluetooth each screen change appears whole: the old screen stays until the new one has arrived, so no half-drawn pages or numbers.",
+        "Hosts (this site's player, fm1remote) pace and simplify the screen for Bluetooth; USB is unchanged.",
+        "Tested on an FM-1 on 2026-10-27 with ChoralRoot in this site's player over Bluetooth, and over USB."
+      ]
+    },
+    {
+      "version": "0.2.1",
+      "date": "2026-10-27",
+      "tag": "v0.2.1",
+      "identity": "FM-1_52000201",
+      "license": "MPL-2.0",
+      "sha256": "c4771c6cb6f38ac74b30d86a0f07b5f1ee90a3bcc270cfe7cd54fc3e74e5344f",
+      "usbOnly": {
+        "file": "remote-usb-0.2.1.fwsc",
+        "sha256": "073b9e4f05f0aa783d92904a8d474ae817359a613295ee88f73b8d61dbd52f1e"
+      },
+      "notes": [
+        "Built on fm1-base and felucca-bsp (MPL-2.0) instead of TransitFM1's platform.",
+        "Bluetooth MIDI: the panel and the screen without a cable. The screen is slower that way (a few KB/s): fine for a still screen, not for a moving one.",
+        "USB audio: the computer plays through the FM-1's speaker or headphones, and MASTER is the volume.",
+        "Answers installers as itself, FM-1_52000201, on the USB device \"FM-1\" (0.1 answered as the official V15).",
+        "REC held at power-on enters the chip's own USB update mode (0.1's key was OCT-). fm1-base's safeguards: the boot guard, the crash screen, the watchdog.",
+        "Writes 0xF2000..0xF3FFF (Bluetooth's address) at its first Bluetooth start, and 0xFC000.. only when you calibrate the panel. The USB-only package has no radio.",
+        "Tested on an FM-1 on 2026-10-27: both packages, and the way out to ChoralRoot 0.27 and back."
+      ]
+    },
+    {
+      "version": "0.1.1",
+      "date": "2026-10-18",
+      "tag": "v0.1.1",
+      "identity": "FM-1_015",
+      "license": "GPL-3.0-only",
+      "sha256": "a7408d6c0526e01ef80e81c7350082ff203beaca3eabee52899748fc730a96a7",
+      "notes": [
+        "The FM-1 as a USB panel: its keys, buttons, knobs and MASTER go to the computer as MIDI; the computer draws its screen and lights its LEDs.",
+        "Makes no sound by itself: a firmware running on the computer (this site's player, FM1VST, fm1remote) plays.",
+        "New in 0.1.1: a firmware whose image is larger than the app area (Baud Girl's can be) is refused before anything is written, by the FM-1 and by its update loader; 0.1 could have committed it truncated. Install such a firmware through the official V15.",
+        "The update loader is TransitFM1 0.1.3's, byte for byte (answers ota-FM-1_900). The panel and the protocol are 0.1's, the build tested on an FM-1 on 2026-10-18.",
+        "TransitFM1's safeguards: ChoralRoot's boot stub, its own update loader (the next firmware's first sector written last), the boot guard; answers every installer as the official V15."
+      ]
+    }
+  ]
+}

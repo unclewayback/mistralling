@@ -1,0 +1,287 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The site on GitHub Pages (WEB-PLAN.md section 4): the FM-1 player (web/site), its engines, Use my FM-1, and the
+# RemoteFM1 installer (web/installer). Pages must be turned on once by the owner: Settings > Pages > Source: GitHub
+# Actions. Until then the deploy job fails harmlessly; this file enables nothing.
+#
+# The published tree (what web/site/tools/build_catalog.mjs --layout pages expects):
+#   index.html css/ js/ worklet/ mock/ fonts/ catalog.json      the player (web/site); img/tiles/: its own tile pictures
+#   engines/native/engine.js + <core>.wasm                       W1 (needs the FM1VST submodule at web/vendor/FM1VST)
+#   engines/emu/engine.js catalog.mjs fm1_web.wasm LICENSE-fm1-emu.txt   W2 (needs web/vendor/fm1-emu)
+#   engines/rfm1/engine.js, engines/common/shared.js              the .rfm1 engine (the visitor's own files), and the
+#                                                                module it and the native engine import
+#   fw/                                                          the site's own .rfm1 files (FIZZ: tools/rfm1/build_fizz.sh,
+#                                                                committed), checked against fw/SHA256SUMS
+#   fw/rfm1/                                                     RemoteFM1FW's latest release's .rfm1 files, fetched at deploy
+#                                                                (web/site/tools/fetch_fw_catalog.mjs), checked against its SHA256SUMS
+#   remote/remote.js, build/remote/remotefm1.mjs                 W4 (Use my FM-1)
+#   installer/                                                   the RemoteFM1 installer and its packages (firmware/: every
+#                                                                release releases.json lists, checked against SHA256SUMS)
+#   installer/smk37/                                             the SMK-37 test installer (docs/SMK37.md): linked from no page,
+#                                                                noindex; its packages checked against its SHA256SUMS
+#   move/                                                        remotefm1.com/move: FM-1 firmwares and the Ableton Move
+#                                                                (web/site/move); its Wi-Fi flasher move/flash/ imports the
+#                                                                installer's code from installer/; site_guard checks both
+#   managers/<id>/ fm1-shim.js index.json                         the firmwares' own managers, hosted (web/managers; FM1VST's core trees, or
+#                                                                their repositories at a pinned commit)
+#   engines/native/ext/<id>/<version>/                           firmware authors' own native builds, checked (web/site/tools/native_sync.mjs)
+#   native/                                                      how authors publish one (web/site/native, docs/NATIVE-AUTHORS.md)
+# A part whose sources are missing is skipped: the page then falls back to its test engine for that engine, or keeps
+# the Use my FM-1 stub.
+# A native core that fails to build is left out alone (its firmware runs emulated, a native-only one is not listed);
+# the deploy guard (web/site/tools/site_guard.mjs) fails the build job, so the deployed site stays, when the catalog
+# names anything the site lacks or more than a third of the native cores are missing.
+#
+# Nightly (schedule): the Hub deletes a firmware's old package when it releases a new version, and the page follows it
+# live anyway (web/site/js/live.js); the nightly run rebuilds the catalog from the Hub, reports every native core
+# behind the Hub (the job summary, and ::warning annotations: readable through the public check-runs API), and
+# deploys only when the commit or the catalog differ from the deployed site's deployed.json. A Hub outage never fails
+# it: the catalog falls back to the snapshot in the tree, and a scheduled run then keeps the deployed site.
+# Authors' native builds (docs/NATIVE-AUTHORS.md): both jobs run web/site/tools/native_sync.mjs (the attestation, the
+# manifest, the imports, the size, the gate, a smoke test in Node), so a new author release changes the check job's
+# catalog as it will the deployed one; the build job also copies the accepted modules into engines/native/ext/.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * *"
+
+permissions:
+  contents: read
+  attestations: read          # gh attestation verify (authors' native builds)
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  EMSDK_VERSION: "6.0.11"     # the version the engines were built and tested with locally (~/emsdk)
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.report.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Authors' native builds (checked, not published here)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node web/site/tools/native_sync.mjs --index _check/native-ext.json --work _check/native-work
+
+      - name: The Hub's releases (native cores behind it), and whether to deploy
+        id: report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _check
+          ext=()
+          if [ -f _check/native-ext.json ]; then ext=(--native-ext _check/native-ext.json); fi
+          # RemoteFM1FW's latest .rfm1 files (a new release changes the catalog, so it deploys); a failure: without them
+          if node web/site/tools/fetch_fw_catalog.mjs; then ext+=(--fw-catalog web/site/fw/rfm1); fi
+          # the Hub's live catalog, else the snapshot in the tree (a Hub outage does not fail the run)
+          node web/site/tools/build_catalog.mjs --layout pages --hub https://thefirmwarehub.com/catalog.json --out _check/catalog.json "${ext[@]}" \
+            || node web/site/tools/build_catalog.mjs --layout pages --out _check/catalog.json "${ext[@]}"
+          node web/site/tools/release_report.mjs --catalog _check/catalog.json --commit "${{ github.sha }}" --event "${{ github.event_name }}" \
+            --site "https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+
+  build:
+    needs: check
+    if: needs.check.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Tests (the site's logic, the installer against a simulated FM-1)
+        run: |
+          node web/site/test.mjs
+          node web/site/test-wav.mjs
+          node web/site/test-audio.mjs
+          node web/engines/rfm1/fs-test.mjs
+          node web/engines/rfm1/ain-test.mjs
+          node web/engines/rfm1/skin-test.mjs
+          node web/installer/test_installer.mjs
+          node web/site/tools/movepage-test.mjs
+          node web/installer/smk37/test_smk_installer.mjs
+          node web/managers/test.mjs
+
+      - name: Which parts can be built
+        id: parts
+        run: |
+          echo "native=$([ -f web/vendor/FM1VST/CMakeLists.txt ] && [ -f web/engines/native/build.sh ] && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+          echo "emu=$([ -f web/vendor/fm1-emu/Cargo.toml ] && [ -f web/engines/emu/build.sh ] && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+          echo "remote=$([ -f web/remote/build.sh ] && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+      - name: Emscripten
+        if: steps.parts.outputs.native == '1' || steps.parts.outputs.remote == '1'
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+
+      - uses: actions/setup-python@v5          # Ubuntu's own python3 refuses pip installs (PEP 668)
+        if: steps.parts.outputs.native == '1'
+        with:
+          python-version: "3.12"
+
+      # each core is built on its own (build.sh exits 3 when some failed and the rest built): a core that fails gets a
+      # warning with its log's tail and is left out; the catalog then lists only the cores published here
+      # (build_catalog.mjs --native-dir), and the deploy guard below keeps the deployed site when most are missing
+      - name: Native cores (W1), FM1VST's 21 un-gated cores in WebAssembly
+        id: native
+        if: steps.parts.outputs.native == '1'
+        continue-on-error: true                  # a failed engine leaves the site up with its fallback
+        env:
+          FM1VST_DIR: ${{ github.workspace }}/web/vendor/FM1VST
+        run: |
+          set -x
+          sudo apt-get update && sudo apt-get install -y cmake rsync libraqm0 libfribidi0
+          python -m pip install --upgrade pillow fonttools numpy
+          python -c "from PIL import features; print('raqm', features.check('raqm'))"
+          export CR_PYTHON="$(command -v python)"
+          st=0
+          LOGGED_OK=3 .github/scripts/logged.sh native bash web/engines/native/build.sh || st=$?
+          node web/site/tools/site_guard.mjs native-result web/build/native/result.json
+          if [ -f web/build/native/result.json ]; then
+            mkdir -p _site/engines/native
+            cp web/engines/native/engine.js _site/engines/native/
+            node -e 'for (const id of require("./web/build/native/result.json").built) require("fs").copyFileSync("web/build/native/" + id + ".wasm", "_site/engines/native/" + id + ".wasm")'
+          fi
+          if [ "$st" -ne 0 ] && [ "$st" -ne 3 ]; then exit "$st"; fi
+
+      - name: Emulated engine (W2), fm1-emu's web crate
+        id: emu
+        if: steps.parts.outputs.emu == '1'
+        continue-on-error: true
+        run: |
+          rustup target add wasm32-unknown-unknown
+          mkdir -p _site/engines/emu
+          .github/scripts/logged.sh emu bash web/engines/emu/build.sh "$PWD/_site/engines/emu"
+          cp web/engines/emu/engine.js web/engines/emu/catalog.mjs _site/engines/emu/
+          cp web/vendor/fm1-emu/LICENSE _site/engines/emu/LICENSE-fm1-emu.txt
+
+      # the emulator just built plays RemoteFM1's own release with a key held (0.3.4..0.3.6 were silent in it:
+      # felucca-bsp's audio PLL check, upstream d2bcc33); a silent emulator is not deployed
+      - name: Emulated engine sounds (RemoteFM1's own packages)
+        if: steps.emu.outcome == 'success'
+        run: node web/engines/emu/own-test.mjs --wasm="$PWD/_site/engines/emu/fm1_web.wasm"
+
+      - name: Use my FM-1 (W4), libremotefm1 in WebAssembly
+        id: remote
+        if: steps.parts.outputs.remote == '1'
+        continue-on-error: true
+        run: |
+          .github/scripts/logged.sh remote bash web/remote/build.sh
+          mkdir -p _site/remote _site/build/remote
+          cp web/remote/remote.js _site/remote/
+          cp web/build/remote/remotefm1.mjs _site/build/remote/
+          # Use my Ableton Move: rfm_move in WebAssembly (rfm1cs-abletonmove, the web/vendor/rfm1cs-abletonmove submodule:
+          # web/move/build.sh runs its web/build.sh), the module js/move-core.js loads (catalog paths.move)
+          .github/scripts/logged.sh move bash web/move/build.sh
+          mkdir -p _site/build/move
+          cp web/build/move/rfm_move.mjs _site/build/move/
+
+      - name: Authors' native builds (docs/NATIVE-AUTHORS.md), checked and copied to engines/native/ext/
+        id: authors
+        continue-on-error: true                  # (a failure leaves FM1VST's cores and the emulated engine as they are)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site/engines/native/ext
+          .github/scripts/logged.sh authors node web/site/tools/native_sync.mjs --mirror _site/engines/native/ext --index web/build/native-ext/index.json
+
+      - name: The player and the installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p _site _site/engines/common _site/engines/rfm1
+          # RemoteFM1FW's compiled .rfm1 files (the latest release, the one the iOS app reads), each checked against its
+          # SHA256SUMS, into web/site/fw/rfm1/ (never committed); copied with fw/ below. A failure: the site without them
+          fwcat=()
+          if node web/site/tools/fetch_fw_catalog.mjs; then fwcat=(--fw-catalog web/site/fw/rfm1); else echo "::warning title=RemoteFM1FW::the .rfm1 catalog was not fetched; the site lists the Hub's and its own"; fi
+          cp -R web/site/index.html web/site/css web/site/js web/site/worklet web/site/mock web/site/fonts web/site/img web/site/native web/site/fw web/site/move _site/
+          # the Ableton Move's wasm wrapper and sequencer clock: rfm1cs-abletonmove's own files over js/'s re-exports
+          # (those point into web/vendor/, which is not published)
+          cp web/vendor/rfm1cs-abletonmove/web/move-core.js web/vendor/rfm1cs-abletonmove/web/move-seq.js _site/js/
+          # the site's own .rfm1 files (FIZZ), as committed; the deploy guard also checks each against the catalog
+          (cd _site/fw && sha256sum -c SHA256SUMS)
+          if [ -f _site/fw/rfm1/SHA256SUMS ]; then (cd _site/fw/rfm1 && sha256sum -c SHA256SUMS); fi
+          # the .rfm1 engine (the visitor's own files and the site's: nothing to build) and the module it and the native engine import
+          cp web/engines/common/shared.js _site/engines/common/
+          cp web/engines/rfm1/engine.js _site/engines/rfm1/
+          ext=()
+          if [ -f web/build/native-ext/index.json ]; then ext=(--native-ext web/build/native-ext/index.json); fi
+          # the catalog: the Hub's live one, else the snapshot in the tree; native only where the core's .wasm is here
+          node web/site/tools/build_catalog.mjs --layout pages --hub https://thefirmwarehub.com/catalog.json --out _site/catalog.json --native-dir _site/engines/native "${ext[@]}" "${fwcat[@]}" \
+            || node web/site/tools/build_catalog.mjs --layout pages --out _site/catalog.json --native-dir _site/engines/native "${ext[@]}" "${fwcat[@]}"
+          # the last deploy's .rfm1 files this one dropped (a firmware's older version), kept one more deploy: the CDN
+          # serves the old catalog.json for up to 10 minutes and a player would ask for them (keep_previous_rfm1.mjs)
+          node web/site/tools/keep_previous_rfm1.mjs --site _site --live https://remotefm1.com/ || true
+          mkdir -p _site/installer
+          cp -R web/installer/index.html web/installer/installer.js web/installer/fm1ota.js web/installer/fm1pkg.js \
+                web/installer/releases.json web/installer/firmware _site/installer/
+          # the packages the page installs are the ones its release list names (each release, and its USB-only one)
+          (cd _site/installer/firmware && sha256sum -c SHA256SUMS)
+          # the SMK-37 test installer (docs/SMK37.md): its page, its list and its packages, at installer/smk37/; no page of
+          # the site links it (the link goes to testers), and it is not indexed
+          mkdir -p _site/installer/smk37
+          cp -R web/installer/smk37/index.html web/installer/smk37/smk37.js web/installer/smk37/releases-smk37.json \
+                web/installer/smk37/firmware web/installer/smk37/emu _site/installer/smk37/
+          (cd _site/installer/smk37/firmware && sha256sum -c SHA256SUMS)
+          # the firmwares' own managers / editors (web/managers/build.mjs), copied from FM1VST's core trees at the commit it
+          # pins, or fetched from their GitHub repositories at the commit managers.json pins (raw.githubusercontent.com:
+          # a source it cannot reach is a warning, that manager left out), each with its licence, its source link and the
+          # player's Web MIDI shim; none of theirs is in this repo
+          node web/managers/build.mjs --cores web/vendor/FM1VST/cores --out _site/managers
+          # what is deployed: the commit and the catalog's hash (the nightly run compares them: release_report.mjs)
+          node web/site/tools/release_report.mjs --catalog _site/catalog.json --stamp _site/deployed.json --commit "${{ github.sha }}"
+          touch _site/.nojekyll
+          find _site -type f | sort
+          # no raw preset source is published: ChoralRoot's and Melodee's CZ-1 / Prophet-5 presets go out compiled
+          # into their .wasm only (no .syx, no cz1-factory / prophet5-factory file, no file or byte run of a .syx)
+          node web/site/tools/no_raw_presets.mjs _site --cores web/vendor/FM1VST/cores
+
+      - name: What was built
+        run: |
+          for p in "native ${{ steps.native.outcome }}" "emu ${{ steps.emu.outcome }}" "remote ${{ steps.remote.outcome }}" "authors ${{ steps.authors.outcome }}"; do
+            set -- $p
+            echo "$1: $2" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$2" = failure ]; then echo "::warning title=$1 engine not published::the $1 build failed; the site falls back without it"; fi
+          done
+
+      # the deploy guard (web/site/tools/site_guard.mjs): nothing the catalog names may be missing (a native core's .wasm,
+      # the emulated engine, RemoteFM1's package, the site's .rfm1 files and their SHA-256, a listed manager's page), and more than a third of the native cores
+      # missing is a systemic failure: the job fails, the deploy job does not run, and the deployed site stays
+      - name: Deploy guard
+        run: node web/site/tools/site_guard.mjs check _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

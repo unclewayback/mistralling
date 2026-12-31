@@ -1,0 +1,10 @@
+# Build directories and compiled Pd externals
+build/
+*.pd_linux
+*.o
+*.a
+*.so
+
+# Ignore large binary firmware fixtures (keep a README or placeholder)
+fixtures/*.rfm1
+!fixtures/.gitkeep

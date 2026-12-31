@@ -1,0 +1,29 @@
+{
+ "about": "The firmwares this site hosts as .rfm1 files (web/site/fw/: FIZZ built by tools/rfm1/, the others by FM1VST's fm1_add_rfm1; fw/SHA256SUMS has their hashes). web/site/tools/build_catalog.mjs lists each on the rfm1 engine, its id, name, version, licence, authors, source and glue from the file's own manifest; the rest is here. The SHA-256 must be the file's.",
+ "firmwares": [
+  {
+   "file": "fw/fizz-0.12.0-beta.19.rfm1",
+   "sha256": "4e7375d7e6848b6a5989b9e71ec36b22fb0d439a202b0ad3141c8d8759c11de4",
+   "author": "Quixotic7",
+   "category": "Groovebox",
+   "tag": "FM TONE step sequencer",
+   "what": "A step sequencer for FM TONE, ChoralRoot's FM voice: eight tracks sharing 16 voices, p-locks, a pool of 128 sounds, pages with their own start and end, conditions, chance, ratchets and chords of up to six notes. Built by this site from FIZZ's release to WebAssembly (.rfm1) and run natively here; PLAY starts the demo pattern, REC turns the keys into a keyboard.",
+   "source": "https://github.com/Quixotic7/FIZZ/tree/v0.12.0-beta.19",
+   "release": "https://github.com/Quixotic7/FIZZ/releases/tag/v0.12.0-beta.19",
+   "site": "https://quixotic7.github.io/FIZZ/",
+   "beta": true
+  },
+  {
+   "file": "fw/s1vave-1.0.rfm1",
+   "sha256": "865417eb4df5616c4e24117788dfb7c395ce469fe3ad1f38544090d474d32887",
+   "author": "Andrew GG",
+   "category": "Synth",
+   "tag": "8-voice tweak synth",
+   "what": "An 8-voice virtual analog synth after the SH-101 and the S-1, a fork of zvenson's OberVave: saw, pulse with PWM, three sub-oscillators and noise, OSC DRAW and OSC CHOP, a 4-pole filter that self-oscillates, mono, unison, poly and chord modes, chorus, delay and a plate reverb, a two-track 64-step sequencer and 64 factory programs. Built by FM1VST from its source to WebAssembly (.rfm1) and run natively here.",
+   "source": "https://github.com/AndrewGG88/S1Vave/tree/97303378678c247ca1d005ae641114f4544acf65",
+   "release": null,
+   "site": "https://andrewgg.one/s1vave/sim/",
+   "beta": false
+  }
+ ]
+}

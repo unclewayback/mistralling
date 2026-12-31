@@ -1,0 +1,451 @@
+[submodule "cores/ChoralRootFM1"]
+	path = cores/ChoralRootFM1
+	url = https://github.com/Quixotic7/ChoralRootFM1.git
+[submodule "cores/Felucca"]
+	path = cores/Felucca
+	url = https://github.com/hugelton/Felucca.git
+[submodule "cores/melodee"]
+	path = cores/melodee
+	url = https://github.com/keremimo/melodee.git
+[submodule "remote/RemoteFM1"]
+	path = remote/RemoteFM1
+	url = https://github.com/Quixotic7/RemoteFM1.git
+[submodule "cores/felucca-rainbow"]
+	path = cores/felucca-rainbow
+	url = https://github.com/joshbartlettband-web/felucca-rainbow
+[submodule "cores/ghoulbox-fm1-dungeon-synth"]
+	path = cores/ghoulbox-fm1-dungeon-synth
+	url = https://github.com/jasonpersinger/ghoulbox-fm1-dungeon-synth
+[submodule "cores/DUELL"]
+	path = cores/DUELL
+	url = https://github.com/oscillr/DUELL
+[submodule "cores/JIANT"]
+	path = cores/JIANT
+	url = https://github.com/juanjiant-bit/JIANT
+[submodule "cores/PurpleMonkeyFM1"]
+	path = cores/PurpleMonkeyFM1
+	url = https://github.com/Quixotic7/PurpleMonkeyFM1
+[submodule "cores/CoralFlower"]
+	path = cores/CoralFlower
+	url = https://github.com/FicusFicusov/CoralFlower
+[submodule "cores/fm1-x0x"]
+	path = cores/fm1-x0x
+	url = https://github.com/charlesvestal/fm1-x0x
+[submodule "cores/fm1-fomni"]
+	path = cores/fm1-fomni
+	url = https://github.com/charlesvestal/fm1-fomni
+[submodule "cores/fm1-fimba"]
+	path = cores/fm1-fimba
+	url = https://github.com/jadamsowers/fm1-fimba
+[submodule "cores/Fart-Machine-One"]
+	path = cores/Fart-Machine-One
+	url = https://github.com/adamcharleswilsonmusic-code/Fart-Machine-One
+	ignore = untracked
+[submodule "cores/fm1-amb"]
+	path = cores/fm1-amb
+	url = https://github.com/charlesvestal/fm1-amb
+[submodule "cores/sloop-fm1"]
+	path = cores/sloop-fm1
+	url = https://github.com/isod89/sloop-fm1.git
+[submodule "cores/dxsloop"]
+	path = cores/dxsloop
+	url = https://github.com/zvenson/dxsloop.git
+[submodule "cores/orbit"]
+	path = cores/orbit
+	url = https://github.com/dspaudio/orbit.git
+[submodule "cores/nomanskyFM"]
+	path = cores/nomanskyFM
+	url = https://github.com/hericdk/nomanskyFM.git
+	ignore = untracked
+	shallow = true
+[submodule "cores/obervave"]
+	path = cores/obervave
+	url = https://github.com/zvenson/obervave.git
+[submodule "cores/frodhes"]
+	path = cores/frodhes
+	url = https://github.com/leonardoMirabal/frodhes.git
+[submodule "cores/fm-106"]
+	path = cores/fm-106
+	url = https://github.com/PatttF/fm-106.git
+[submodule "cores/fm1-emu"]
+	path = cores/fm1-emu
+	url = https://github.com/joakimeriksson/fm1-emu
+[submodule "cores/fm1-loom"]
+	path = cores/fm1-loom
+	url = https://github.com/charlesvestal/fm1-loom
+[submodule "cores/Mini-Tone"]
+	path = cores/Mini-Tone
+	url = https://github.com/eldontyrellcorp/Mini-Tone
+[submodule "cores/fmini-1"]
+	path = cores/fmini-1
+	url = https://github.com/ruppert/fmini-1
+[submodule "cores/skiff"]
+	path = cores/skiff
+	url = https://github.com/illuminus5/skiff
+[submodule "cores/grimm"]
+	path = cores/grimm
+	url = https://github.com/GRiMMBIENT/grimm
+[submodule "cores/pigeon"]
+	path = cores/pigeon
+	url = https://github.com/TheShrimpBlimp/pigeon
+[submodule "cores/tonitor"]
+	path = cores/tonitor
+	url = https://github.com/nzimas/tonitor.git
+[submodule "cores/Speak37"]
+	path = cores/Speak37
+	url = https://github.com/genkigenki/Speak37.git
+[submodule "cores/s1vave"]
+	path = cores/s1vave
+	url = https://github.com/AndrewGG88/S1Vave.git
+[submodule "cores/clipper-fm1"]
+	path = cores/clipper-fm1
+	url = https://github.com/isod89/clipper-fm1
+[submodule "cores/karma-fm1"]
+	path = cores/karma-fm1
+	url = https://github.com/eatyourgreensstudio-dotcom/karma-fm1
+[submodule "mutable-dreams"]
+	path = cores/mutable-dreams
+	url = https://github.com/kidbee85-beep/mutable-dreams
+[submodule "zen-1"]
+	path = cores/zen-1
+	url = https://github.com/aceyprime/zen-1
+[submodule "cores/fm1-HYP1"]
+	path = cores/fm1-HYP1
+	url = https://github.com/RustyPawz/fm1-HYP1
+[submodule "cores/frasil"]
+	path = cores/frasil
+	url = https://github.com/styvesgoupil/frasil
+[submodule "niagara-drift"]
+	path = cores/niagara-drift
+	url = https://github.com/evanyerburgh/niagara-drift
+[submodule "caravel"]
+	path = cores/caravel
+	url = https://github.com/bonszaimusic/caravel
+[submodule "hortator"]
+	path = cores/hortator
+	url = https://github.com/deadactive/hortator
+[submodule "cores/fm1-ripple"]
+	path = cores/fm1-ripple
+	url = https://github.com/charlesvestal/fm1-ripple
+[submodule "AURORA"]
+	path = cores/AURORA
+	url = https://github.com/twochannels/AURORA
+[submodule "RemoteFM1"]
+	path = cores/RemoteFM1
+	url = https://github.com/Quixotic7/RemoteFM1
+[submodule "Ravel_FM1"]
+	path = cores/Ravel_FM1
+	url = https://github.com/De-Pattern/Ravel_FM1
+[submodule "fm1-trax"]
+	path = cores/fm1-trax
+	url = https://github.com/jartificer/fm1-trax
+[submodule "RUPTURE"]
+	path = cores/RUPTURE
+	url = https://github.com/SikkenWorks/RUPTURE
+[submodule "ETCH"]
+	path = cores/ETCH
+	url = https://github.com/SikkenWorks/ETCH
+[submodule "smileyface"]
+	path = cores/smileyface
+	url = https://github.com/pbarilla/smileyface
+[submodule "chipbox"]
+	path = cores/chipbox
+	url = https://github.com/pbarilla/chipbox
+[submodule "bytemania"]
+	path = cores/bytemania
+	url = https://github.com/llozd/bytemania
+[submodule "fm1-sid"]
+	path = cores/fm1-sid
+	url = https://github.com/joakimeriksson/fm1-sid
+[submodule "fm1-dock"]
+	path = cores/fm1-dock
+	url = https://github.com/joakimeriksson/fm1-dock
+[submodule "sid-1"]
+	path = cores/sid-1
+	url = https://github.com/putchdev/sid-1
+[submodule "Arctic-scream-FM-1"]
+	path = cores/Arctic-scream-FM-1
+	url = https://github.com/PolarPatch/Arctic-scream-FM-1
+[submodule "fm1-sidj"]
+	path = cores/fm1-sidj
+	url = https://github.com/thomasj/fm1-sidj
+[submodule "Penumbra"]
+	path = cores/Penumbra
+	url = https://github.com/MadMooneyham/Penumbra
+[submodule "mope-1"]
+	path = cores/mope-1
+	url = https://github.com/slothpallas/mope-1
+[submodule "PERF-1"]
+	path = cores/PERF-1
+	url = https://github.com/deamonSLINKY/PERF-1
+[submodule "carnac-os"]
+	path = cores/carnac-os
+	url = https://github.com/OwenKirby/carnac-os
+[submodule "mono2k"]
+	path = cores/mono2k
+	url = https://github.com/InigoHernandez/mono2k
+[submodule "hawk-chua"]
+	path = cores/hawk-chua
+	url = https://github.com/Plieuw/hawk-chua
+[submodule "mnm1"]
+	path = cores/mnm1
+	url = https://github.com/galfaroth/mnm1
+[submodule "Dungeon-Tracker"]
+	path = cores/Dungeon-Tracker
+	url = https://github.com/BourbonWX/Dungeon-Tracker
+[submodule "spellbox"]
+	path = cores/spellbox
+	url = https://github.com/pjac1810/spellbox
+[submodule "matryoshka"]
+	path = cores/matryoshka
+	url = https://github.com/glvno/matryoshka
+[submodule "vesper-fm1"]
+	path = cores/vesper-fm1
+	url = https://github.com/fatcatstudios-hub/vesper-fm1
+[submodule "fm1-berlinan"]
+	path = cores/fm1-berlinan
+	url = https://github.com/jiripisa/fm1-berlinan
+[submodule "MODELAR"]
+	path = cores/MODELAR
+	url = https://github.com/hirakos999/MODELAR
+[submodule "fm1-ctl"]
+	path = cores/fm1-ctl
+	url = https://github.com/charlesvestal/fm1-ctl
+[submodule "sidou"]
+	path = cores/sidou
+	url = https://github.com/dsablic/sidou
+[submodule "tessera"]
+	path = cores/tessera
+	url = https://github.com/Rastapopolix/tessera
+[submodule "drift-fm1"]
+	path = cores/drift-fm1
+	url = https://github.com/FBNFRTG/drift-fm1
+[submodule "Golana"]
+	path = cores/Golana
+	url = https://github.com/Gadlele/Golana
+[submodule "Vector37"]
+	path = cores/Vector37
+	url = https://github.com/genkigenki/Vector37
+[submodule "fmel-1"]
+	path = cores/fmel-1
+	url = https://github.com/AntonioAltea/fmel-1
+[submodule "guitchordi"]
+	path = cores/guitchordi
+	url = https://github.com/stoogs/guitchordi
+[submodule "K-WASUB_Firmware_for_FM1"]
+	path = cores/K-WASUB_Firmware_for_FM1
+	url = https://github.com/Guizmoh/K-WASUB_Firmware_for_FM1
+[submodule "echofield-fm1"]
+	path = cores/echofield-fm1
+	url = https://github.com/Philip-Bos/echofield-fm1
+[submodule "cores/elasticatfm1"]
+	path = cores/elasticatfm1
+	url = https://github.com/Quixotic7/elasticatfm1
+	branch = main
+[submodule "fm1-dub"]
+	path = cores/fm1-dub
+	url = https://github.com/sbegueria/fm1-dub
+[submodule "fm1-nachtfahrt"]
+	path = cores/fm1-nachtfahrt
+	url = https://github.com/FartyPants/fm1-nachtfahrt
+[submodule "Rhythmer"]
+	path = cores/Rhythmer
+	url = https://github.com/JazzyRhythmer/Rhythmer
+[submodule "CULTBOX"]
+	path = cores/CULTBOX
+	url = https://github.com/beatcult/CULTBOX
+[submodule "drumlab"]
+	path = cores/drumlab
+	url = https://github.com/pbarilla/drumlab
+[submodule "fm1-dx747"]
+	path = cores/fm1-dx747
+	url = https://github.com/esbenvb/fm1-dx747
+[submodule "patchwerk"]
+	path = cores/patchwerk
+	url = https://github.com/MattKuebrich/patchwerk
+[submodule "m-pyre"]
+	path = cores/m-pyre
+	url = https://github.com/HistoryOfSky/m-pyre
+[submodule "evilgenius"]
+	path = cores/evilgenius
+	url = https://github.com/Quixotic7/evilgenius
+[submodule "yehnah"]
+	path = cores/yehnah
+	url = https://github.com/Mello-D/yehnah
+[submodule "FM1-Mighty-Arp"]
+	path = cores/FM1-Mighty-Arp
+	url = https://github.com/NickCulbertson/FM1-Mighty-Arp
+[submodule "fm1-sy1"]
+	path = cores/fm1-sy1
+	url = https://github.com/fenderberg/fm1-sy1
+[submodule "hadal-1"]
+	path = cores/hadal-1
+	url = https://github.com/sparky480v/hadal-1
+[submodule "modular-koi"]
+	path = cores/modular-koi
+	url = https://github.com/bunglesociety/modular-koi
+[submodule "glitch"]
+	path = cores/glitch
+	url = https://github.com/saulofilho/glitch
+[submodule "quartz"]
+	path = cores/quartz
+	url = https://github.com/F0nski/quartz
+[submodule "fm-1-chimera-vocal"]
+	path = cores/fm-1-chimera-vocal
+	url = https://github.com/shan-sherif/fm-1-chimera-vocal
+[submodule "fm1-morse"]
+	path = cores/fm1-morse
+	url = https://github.com/daviddwlee84/fm1-morse
+[submodule "orgigs"]
+	path = cores/orgigs
+	url = https://github.com/orgelbobo/orgigs
+[submodule "conductor"]
+	path = cores/conductor
+	url = https://github.com/MammothCheese/conductor
+[submodule "stallion-fm1"]
+	path = cores/stallion-fm1
+	url = https://github.com/EberonLtd/stallion-fm1
+[submodule "fm-kick"]
+	path = cores/fm-kick
+	url = https://github.com/davidamomusic/fm-kick
+[submodule "viscera"]
+	path = cores/viscera
+	url = https://github.com/De-Pattern/viscera
+[submodule "Quantum-GammaWave"]
+	path = cores/Quantum-GammaWave
+	url = https://github.com/Guillel51/Quantum-GammaWave
+[submodule "CS_FM1"]
+	path = cores/CS_FM1
+	url = https://github.com/cursedsound-music/CS_FM1
+[submodule "obssynth-fm1"]
+	path = cores/obssynth-fm1
+	url = https://github.com/orianbsilva/obssynth-fm1
+[submodule "trapstation-os"]
+	path = cores/trapstation-os
+	url = https://github.com/sog-maker/trapstation-os
+[submodule "fmav1"]
+	path = cores/fmav1
+	url = https://github.com/wootr0p/fmav1
+[submodule "M-Vsynth2"]
+	path = cores/M-Vsynth2
+	url = https://github.com/bk40-home/M-Vsynth2
+[submodule "golf-fm1"]
+	path = cores/golf-fm1
+	url = https://github.com/barnierg76/golf-fm1
+[submodule "golf-fm1-base"]
+	path = cores/golf-fm1-base
+	url = https://github.com/charlesvestal/fm1-base
+[submodule "tekstuur-fm1"]
+	path = cores/tekstuur-fm1
+	url = https://github.com/barnierg76/tekstuur-fm1
+[submodule "tekstuur-fm1-base"]
+	path = cores/tekstuur-fm1-base
+	url = https://github.com/charlesvestal/fm1-base
+[submodule "loaf-breaker"]
+	path = cores/loaf-breaker
+	url = https://github.com/FLEXOR-R/loaf-breaker
+[submodule "ruido"]
+	path = cores/ruido
+	url = https://github.com/miguelhd/ruido
+[submodule "sloop3-fm1"]
+	path = cores/sloop3-fm1
+	url = https://github.com/isod89/sloop3-fm1
+[submodule "dabke"]
+	path = cores/dabke
+	url = https://github.com/wissamsader/dabke
+[submodule "JamesOS"]
+	path = cores/JamesOS
+	url = https://github.com/aarongrando/JamesOS
+[submodule "h1"]
+	path = cores/h1
+	url = https://github.com/jakehandy/h1
+[submodule "a22"]
+	path = cores/a22
+	url = https://github.com/abektes/a22
+[submodule "PING-OS-1"]
+	path = cores/PING-OS-1
+	url = https://github.com/PINGAUDIO/PING-OS-1
+[submodule "M-vance"]
+	path = cores/M-vance
+	url = https://github.com/bk40-home/M-vance
+[submodule "burger-studio"]
+	path = cores/burger-studio
+	url = https://github.com/perawoga2-coder/Fm1sampa
+[submodule "FM-1-Again"]
+	path = cores/FM-1-Again
+	url = https://github.com/PolarPatch/FM-1-Again
+[submodule "CRT-4"]
+	path = cores/CRT-4
+	url = https://github.com/devrvega/CRT-4
+[submodule "noeulim"]
+	path = cores/noeulim
+	url = https://github.com/Uendeligh/noeulim-fm1-source
+[submodule "FIKH-S"]
+	path = cores/FIKH-S
+	url = https://github.com/swtdr34mz-afk/FIKH-S
+[submodule "BA-55"]
+	path = cores/BA-55
+	url = https://github.com/swtdr34mz-afk/BA-55
+[submodule "RAND"]
+	path = cores/RAND
+	url = https://github.com/swtdr34mz-afk/RAND
+[submodule "COLLAPSE"]
+	path = cores/COLLAPSE
+	url = https://github.com/swtdr34mz-afk/COLLAPSE
+[submodule "OFFWORLD"]
+	path = cores/OFFWORLD
+	url = https://github.com/swtdr34mz-afk/OFFWORLD
+[submodule "monsun"]
+	path = cores/monsun
+	url = https://github.com/swtdr34mz-afk/MONSUN
+[submodule "problem-6"]
+	path = cores/problem-6
+	url = https://github.com/swtdr34mz-afk/PROBLEM-6
+[submodule "stranger-synth"]
+	path = cores/stranger-synth
+	url = https://github.com/swtdr34mz-afk/STRANGER_SYNTH
+[submodule "six-machines"]
+	path = cores/six-machines
+	url = https://github.com/swtdr34mz-afk/SIX_MACHINES
+[submodule "grain-piano"]
+	path = cores/grain-piano
+	url = https://github.com/swtdr34mz-afk/GRAIN_PIANO
+[submodule "chord-run"]
+	path = cores/chord-run
+	url = https://github.com/swtdr34mz-afk/CHORD_RUN
+[submodule "cardbox"]
+	path = cores/cardbox
+	url = https://github.com/alex32125/cardbox
+[submodule "nyma"]
+	path = cores/nyma
+	url = https://github.com/Tentacletunes/nyma
+[submodule "abyss"]
+	path = cores/abyss
+	url = https://github.com/Tentacletunes/abyss
+[submodule "obscuraline"]
+	path = cores/obscuraline
+	url = https://github.com/MammothCheese/obscuraline
+[submodule "dog5"]
+	path = cores/dog5
+	url = https://github.com/vincentzsk-prod/dog5
+[submodule "baile-fm1"]
+	path = cores/baile-fm1
+	url = https://github.com/saulofilho/baile-fm1
+[submodule "volna"]
+	path = cores/volna
+	url = https://github.com/MaxMaximoff/volna
+[submodule "cores/bourdon"]
+	path = cores/bourdon
+	url = https://github.com/kevinsint/bourdon
+[submodule "freitakt"]
+	path = cores/freitakt
+	url = https://github.com/StripedBear/freitakt
+[submodule "elixir"]
+	path = cores/elixir
+	url = https://github.com/dmajka/elixir
+[submodule "spampy"]
+	path = cores/spampy
+	url = https://github.com/Quixotic7/spampy-fm1-source
+[submodule "InfeKt-FM1"]
+	path = cores/InfeKt-FM1
+	url = https://github.com/j0kerpack/InfeKt-FM1

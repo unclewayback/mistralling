@@ -1,0 +1,9 @@
+{
+  "what": "A firmware for your firmwares when using the app or a high quality 24bit DX7 rompler with 16 user carts and MIDI Controller when using the FM-1 by itself. BLE and USB supported!",
+  "author": "Quixotic7",
+  "kinds": ["synth"],
+  "editor": "https://remotefm1.com/",
+  "cheat": "https://github.com/Quixotic7/RemoteFM1#using-it",
+  "image": "docs/hub-card.png",
+  "color": "#EE7D52"
+}
